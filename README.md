@@ -70,3 +70,20 @@ python -m pip check
 - Запись в ECU и очистка DTC запрещены.
 
 Программная реализация проверена на Linux и Windows. Физическая совместимость с автомобилем пока не подтверждена.
+
+### SSM2 Packet Codec
+
+Pure Python, transport-independent, read-only SSM2 codec.
+
+Supported features:
+- CAN and K-Line initialization
+- 24-bit address encoding
+- Single and multiple address read requests
+- K-Line framing and checksum validation
+- ECU identification and capability extraction
+- Strict response validation
+
+Write commands and continuous read commands
+are not supported.
+
+Hardware compatibility is not yet verified.

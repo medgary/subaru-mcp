@@ -105,3 +105,25 @@
 - Ruff and mypy: passed.
 - Hardware validation: pending.
 - RomRaider upstream definition licensing verification: pending.
+### Sprint 04.3 — SSM2 Packet Codec
+
+Status: COMPLETE
+
+- [x] SSM2 initialization request encoding
+- [x] Read-only address request encoding
+- [x] K-Line frame encoding and decoding
+- [x] Checksum and frame validation
+- [x] ECU identity decoding
+- [x] Read response decoding
+- [x] Strict input validation
+- [x] RED / GREEN / REFACTOR
+- [x] Linux and Windows QA
+
+Results:
+- 226 tests passed (76 new tests)
+- Ruff: passed
+- mypy: passed
+- No new dependencies
+- No regressions
+
+Hardware validation: pending.
