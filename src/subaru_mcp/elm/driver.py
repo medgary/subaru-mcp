@@ -39,6 +39,7 @@ _OBD_ALLOWED = frozenset(
         "0133",
     }
 )
+_SSM_CONFIG_ALLOWED = frozenset({"ATSP6", "ATCAF1", "ATH0", "ATSH7E0", "ATCRA7E8"})
 _ERRORS = frozenset({"?", "NO DATA", "STOPPED", "UNABLE TO CONNECT"})
 
 
@@ -67,6 +68,10 @@ class ElmDriver:
     async def obd_command(self, command: str) -> tuple[str, ...]:
         """Explicit read-only Mode 01 exchange."""
         return await self._exchange(command, _OBD_ALLOWED)
+
+    async def ssm_config_command(self, command: str) -> tuple[str, ...]:
+        """Explicit adapter configuration for SSM2 CAN only."""
+        return await self._exchange(command, _SSM_CONFIG_ALLOWED)
 
     async def _exchange(self, command: str, allowed: frozenset[str]) -> tuple[str, ...]:
         if command not in allowed:

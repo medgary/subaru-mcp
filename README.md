@@ -87,3 +87,23 @@ Write commands and continuous read commands
 are not supported.
 
 Hardware compatibility is not yet verified.
+
+### SSM2 Transport Interface
+
+Common asynchronous interface for future CAN
+and K-Line SSM2 transports.
+
+Implemented features:
+- Dedicated ELM327 configuration allowlist
+- CAN adapter configuration
+- Session lifecycle management
+- Serialized configuration operations
+- Timeout and cancellation handling
+- Idempotent session close
+- TCP simulator integration
+
+Existing ELM327 and OBD-II command restrictions
+remain unchanged.
+
+SSM2 ECU packet exchange and hardware validation
+are pending.

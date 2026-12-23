@@ -127,3 +127,31 @@ Results:
 - No regressions
 
 Hardware validation: pending.
+### Sprint 04.4.1 — Transport Interface & ELM Extension
+
+Status: COMPLETE
+
+- [x] Common SSM2 transport interface
+- [x] Dedicated ELM327 configuration allowlist
+- [x] CAN adapter configuration
+- [x] SSM2 session lifecycle management
+- [x] Concurrent operation serialization
+- [x] Timeout and cancellation handling
+- [x] Idempotent session close
+- [x] Existing command allowlist isolation
+- [x] TCP simulator integration
+- [x] RED / GREEN / REFACTOR
+- [x] Linux and Windows QA
+
+Results:
+- 257 tests passed (31 new tests)
+- Ruff: passed
+- mypy: passed
+- No new dependencies
+- No regressions
+
+Technical debt:
+- Exclusive driver ownership enforcement
+- Additional transport close failure handling
+
+Hardware validation: pending.
