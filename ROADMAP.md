@@ -155,3 +155,38 @@ Technical debt:
 - Additional transport close failure handling
 
 Hardware validation: pending.
+
+### Sprint 04.4.2 — SSM2 CAN Transport
+
+Status: COMPLETE
+
+- [x] SsmTransport interface implementation
+- [x] ELM327 CAN session integration
+- [x] ECU initialization (AA / EA)
+- [x] Single-address read (A8 / E8)
+- [x] Single-line HEX response parsing
+- [x] Multiline CAF1 response parsing
+- [x] Response validation using SSM2 codec
+- [x] ECU identity caching
+- [x] Concurrent operation serialization
+- [x] Timeout and cancellation handling
+- [x] Read-only command restrictions
+- [x] Session lifecycle management
+- [x] TCP simulator integration
+- [x] RED / GREEN / REFACTOR
+- [x] Linux and Windows QA
+
+Results:
+- 298 tests passed (41 new tests)
+- Ruff: passed
+- mypy: passed
+- No new dependencies
+- No regressions
+
+Technical debt:
+- CAF1 individual frame length validation
+- Exclusive driver ownership enforcement
+- Additional transport close failure handling
+- ECU capability and address validation
+
+Hardware validation: pending.

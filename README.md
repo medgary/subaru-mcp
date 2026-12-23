@@ -107,3 +107,25 @@ remain unchanged.
 
 SSM2 ECU packet exchange and hardware validation
 are pending.
+### SSM2 CAN Transport
+
+Asynchronous read-only SSM2 communication
+over CAN using ELM327.
+
+Implemented features:
+- ECU initialization and identification
+- Single 24-bit address reads
+- Single-line and multiline CAF1 response parsing
+- SSM2 packet validation
+- ECU identity caching
+- Serialized diagnostic operations
+- Timeout and cancellation handling
+- Safe session lifecycle management
+- Dedicated read-only diagnostic methods
+- TCP simulator integration
+
+CAN communication has been validated using
+simulated ELM327 and ECU responses.
+
+Physical hardware compatibility and ECU-specific
+parameter availability remain unverified.

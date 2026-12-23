@@ -1,6 +1,7 @@
 import asyncio
 import math
 
+from subaru_mcp.ssm.codec import encode_init, encode_read
 from subaru_mcp.transport.base import Transport
 
 
@@ -72,6 +73,14 @@ class ElmDriver:
     async def ssm_config_command(self, command: str) -> tuple[str, ...]:
         """Explicit adapter configuration for SSM2 CAN only."""
         return await self._exchange(command, _SSM_CONFIG_ALLOWED)
+
+    async def ssm_can_initialize(self) -> tuple[str, ...]:
+        command = encode_init(True).hex().upper()
+        return await self._exchange(command, frozenset({command}))
+
+    async def ssm_can_read(self, address: int) -> tuple[str, ...]:
+        command = encode_read([address]).hex().upper()
+        return await self._exchange(command, frozenset({command}))
 
     async def _exchange(self, command: str, allowed: frozenset[str]) -> tuple[str, ...]:
         if command not in allowed:
