@@ -28,3 +28,5 @@ dist/
 *.egg-info/
 
 /subaru-mcp-docs-*.zip
+
+/subaru-mcp-sprint*.zip
