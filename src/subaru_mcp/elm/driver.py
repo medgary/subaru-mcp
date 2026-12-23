@@ -1,0 +1,90 @@
+import asyncio
+import math
+
+from subaru_mcp.transport.base import Transport
+
+
+class ElmError(Exception):
+    pass
+
+
+class ElmCommandRejected(ElmError):
+    pass
+
+
+class ElmProtocolError(ElmError):
+    pass
+
+
+class ElmResponseError(ElmError):
+    pass
+
+
+_ALLOWED = frozenset({"ATI", "ATE0", "ATL0", "ATS0"})
+_ERRORS = frozenset({"?", "NO DATA", "STOPPED", "UNABLE TO CONNECT"})
+
+
+class ElmDriver:
+    """Adapter-local exchanges over an already connected, exclusively owned transport."""
+
+    def __init__(
+        self, transport: Transport, *, timeout: float = 2.0, max_response: int = 4096
+    ) -> None:
+        if not math.isfinite(timeout) or timeout <= 0:
+            raise ValueError("timeout must be finite and positive")
+        if max_response <= 0:
+            raise ValueError("max_response must be positive")
+        self.transport = transport
+        self.timeout = timeout
+        self.max_response = max_response
+        self._lock = asyncio.Lock()
+
+    async def command(self, command: str) -> tuple[str, ...]:
+        if command not in _ALLOWED:
+            raise ElmCommandRejected("Command is not allowed")
+        async with self._lock:
+            try:
+                async with asyncio.timeout(self.timeout):
+                    await self.transport.write(command.encode("ascii") + b"\r")
+                    return await self._read_response(command)
+            except ElmResponseError:
+                # A complete, framed adapter error leaves the stream synchronized.
+                raise
+            except (Exception, asyncio.CancelledError):
+                await self.transport.close()
+                raise
+
+    async def _read_response(self, command: str) -> tuple[str, ...]:
+        buffer = bytearray()
+        while True:
+            chunk = await self.transport.read(self.max_response - len(buffer) + 1)
+            if not chunk:
+                raise ElmProtocolError("Unexpected end of response")
+            buffer.extend(chunk)
+            if len(buffer) > self.max_response:
+                raise ElmProtocolError("Response exceeds size limit")
+            if b">" in buffer:
+                break
+        payload, _, trailing = buffer.partition(b">")
+        if trailing.strip(b" \t\r\n"):
+            raise ElmProtocolError("Unexpected bytes after prompt")
+        try:
+            text = payload.decode("ascii")
+        except UnicodeDecodeError as exc:
+            raise ElmProtocolError("Response is not ASCII") from exc
+        if any(
+            (ord(char) < 32 and char not in "\r\n\t") or ord(char) == 127
+            for char in text
+        ):
+            raise ElmProtocolError("Unexpected control character")
+        lines = tuple(
+            line.strip()
+            for line in text.replace("\r", "\n").split("\n")
+            if line.strip() and line.strip() not in {command, "SEARCHING..."}
+        )
+        if not lines:
+            raise ElmProtocolError("Empty response")
+        for line in lines:
+            if line in _ERRORS:
+                raise ElmResponseError(line)
+        return lines
