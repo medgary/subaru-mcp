@@ -22,6 +22,23 @@ class ElmResponseError(ElmError):
 
 _ALLOWED = frozenset({"ATI", "ATE0", "ATL0", "ATS0"})
 _DETECTION_ALLOWED = frozenset({"ATSP0", "0100", "ATDP", "ATDPN"})
+_OBD_ALLOWED = frozenset(
+    {
+        "0100",
+        "0104",
+        "0105",
+        "0106",
+        "0107",
+        "010B",
+        "010C",
+        "010D",
+        "010E",
+        "010F",
+        "0110",
+        "0111",
+        "0133",
+    }
+)
 _ERRORS = frozenset({"?", "NO DATA", "STOPPED", "UNABLE TO CONNECT"})
 
 
@@ -46,6 +63,10 @@ class ElmDriver:
     async def protocol_command(self, command: str) -> tuple[str, ...]:
         """Explicit protocol-detection exchange; no arbitrary ECU requests."""
         return await self._exchange(command, _DETECTION_ALLOWED)
+
+    async def obd_command(self, command: str) -> tuple[str, ...]:
+        """Explicit read-only Mode 01 exchange."""
+        return await self._exchange(command, _OBD_ALLOWED)
 
     async def _exchange(self, command: str, allowed: frozenset[str]) -> tuple[str, ...]:
         if command not in allowed:

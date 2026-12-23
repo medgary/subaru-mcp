@@ -75,3 +75,17 @@
 - Actual ECU protocol identification.
 - SSM2 compatibility verification.
 - Extended protocol code coverage and protocol-specific cancellation testing.
+
+### Sprint 04.1 — OBD-II Client
+
+**Status:** Completed (software QA)
+
+- SPEC: completed.
+- RED: 32 expected failures, 94 passed.
+- GREEN: 126 passed.
+- REFACTOR & QA: 150 passed.
+- New automated tests: 56.
+- Linux and Windows verification: passed.
+- Ruff, mypy, pip check: passed.
+- Hardware validation: pending.
+- Read-only safety restrictions: preserved.
