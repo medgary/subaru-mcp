@@ -51,19 +51,27 @@
 - Реализован строгий список разрешённых AT-команд.
 - Физический адаптер пока не проверен.
 
-## Следующий этап
 
-Sprint 03 — Hardware Probe.
+### Sprint 03 — Hardware Probe & ECU Protocol Detection
 
-- Определить фактический IP-адрес и TCP-порт Wi-Fi ELM327.
-- Проверить доступность адаптера.
-- Проверить идентификацию и инициализацию.
-- Сохранить реальные ответы адаптера.
-- Определить поддерживаемый диагностический протокол.
-- Проверить безопасное завершение соединения.
+**Status:** SOFTWARE COMPLETE / HARDWARE QA PENDING
 
-Тестирование проводить на неподвижном автомобиле.
+- Hardware Probe CLI implemented.
+- ECU protocol detection implemented.
+- Explicit opt-in ECU communication via `--detect-protocol`.
+- Strict read-only command allowlists.
+- Configurable protocol detection timeout.
+- Atomic JSON report publication.
+- TCP simulator integration tests completed.
+- Linux and Windows software validation completed.
+- pytest: 94 passed.
+- Ruff: all checks passed.
+- mypy: no issues found in 9 source files.
+- pip check: no broken requirements.
 
-Не выполнять запись в ECU, сброс ошибок, изменение адаптаций и исполнительные тесты.
-
-Не устанавливать MCP/SQLite-библиотеки до соответствующих этапов.
+**Pending:**
+- Physical ELM327 connectivity validation.
+- Actual adapter IP address and TCP port verification.
+- Actual ECU protocol identification.
+- SSM2 compatibility verification.
+- Extended protocol code coverage and protocol-specific cancellation testing.

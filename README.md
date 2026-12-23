@@ -17,3 +17,42 @@
 Если корневой Git не создан, выполните `git init` в корне и повторите проверку. Не добавляйте вложенные репозитории в индекс. Коммит только после согласования.
 
 Читайте SPEC.md, ROADMAP.md, затем docs/research/reference-analysis.md. На этом этапе нет исполняемого кода, зависимостей или подключения к ЭБУ. Лицензия нового кода не выбрана; Private означает режим использования, а не замену лицензий источников.
+
+## Hardware Probe
+
+### Development installation
+
+```powershell
+python -m pip install -e .
+```
+
+### Adapter-only diagnostics
+
+```powershell
+python -m subaru_mcp.probe --host 192.168.0.10 --port 35000 --output adapter.json
+```
+
+### ECU protocol detection
+
+```powershell
+python -m subaru_mcp.probe --host 192.168.0.10 --port 35000 --detect-protocol --protocol-timeout 30 --output ecu.json
+```
+
+ECU communication is disabled by default and requires explicit opt-in.
+
+The IP address and TCP port are examples and must be verified for the actual adapter.
+
+Diagnostics must initially be performed with the vehicle stationary.
+
+Existing JSON reports are never overwritten.
+
+Physical hardware compatibility and SSM2 support have not yet been verified.
+
+### Quality checks
+
+```powershell
+python -m pytest -q
+python -m ruff check src tests
+python -m mypy src
+python -m pip check
+```
