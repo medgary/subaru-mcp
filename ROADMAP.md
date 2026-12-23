@@ -89,3 +89,19 @@
 - Ruff, mypy, pip check: passed.
 - Hardware validation: pending.
 - Read-only safety restrictions: preserved.
+### Sprint 04.2 — SSM2 Reference Analysis
+
+**Status:** Completed
+
+- pySSM2 and subaru-ssm-dashboard reference analysis completed.
+- SSM2 packet structure and checksum documented.
+- CAN and K-Line transport differences documented.
+- Cylinder Roughness 1–4 definitions identified.
+- Capability flag indexing documented.
+- Reuse First and GPLv3 private-use strategy approved.
+- ADR 0002 accepted.
+- SSM2 Packet Codec specification prepared.
+- Regression tests: 150 passed.
+- Ruff and mypy: passed.
+- Hardware validation: pending.
+- RomRaider upstream definition licensing verification: pending.
