@@ -129,3 +129,28 @@ simulated ELM327 and ECU responses.
 
 Physical hardware compatibility and ECU-specific
 parameter availability remain unverified.
+
+### SSM2 K-Line Transport
+
+Asynchronous read-only SSM2 communication
+over K-Line using ELM327.
+
+Implemented features:
+- ELM327 configuration for 4800 baud
+- ECU initialization and identification
+- Single 24-bit address reads
+- SSM2 packet codec integration
+- Frame header, length and checksum validation
+- ECU identity caching
+- Serialized diagnostic operations
+- Timeout and cancellation handling
+- Dedicated read-only diagnostic methods
+- CAN and K-Line session isolation
+- Safe session lifecycle management
+- TCP simulator integration
+
+K-Line communication has been validated using
+simulated ELM327 and ECU responses.
+
+Physical adapter compatibility remains unverified.
+K-Line support is currently experimental.

@@ -41,6 +41,7 @@ _OBD_ALLOWED = frozenset(
     }
 )
 _SSM_CONFIG_ALLOWED = frozenset({"ATSP6", "ATCAF1", "ATH0", "ATSH7E0", "ATCRA7E8"})
+_SSM_KLINE_CONFIG_ALLOWED = frozenset({"ATSP3", "ATIB48", "ATH1", "ATBI", "ATSH8010F0"})
 _ERRORS = frozenset({"?", "NO DATA", "STOPPED", "UNABLE TO CONNECT"})
 
 
@@ -80,6 +81,19 @@ class ElmDriver:
 
     async def ssm_can_read(self, address: int) -> tuple[str, ...]:
         command = encode_read([address]).hex().upper()
+        return await self._exchange(command, frozenset({command}))
+
+    async def ssm_kline_config_command(self, command: str) -> tuple[str, ...]:
+        return await self._exchange(command, _SSM_KLINE_CONFIG_ALLOWED)
+
+    async def ssm_kline_initialize(self) -> tuple[str, ...]:
+        body = encode_init(False)
+        command = (bytes([len(body)]) + body).hex().upper()
+        return await self._exchange(command, frozenset({command}))
+
+    async def ssm_kline_read(self, address: int) -> tuple[str, ...]:
+        body = encode_read([address])
+        command = (bytes([len(body)]) + body).hex().upper()
         return await self._exchange(command, frozenset({command}))
 
     async def _exchange(self, command: str, allowed: frozenset[str]) -> tuple[str, ...]:

@@ -190,3 +190,43 @@ Technical debt:
 - ECU capability and address validation
 
 Hardware validation: pending.
+
+### Sprint 04.4.3 — SSM2 K-Line Transport
+
+Status: COMPLETE
+
+- [x] SsmTransport interface implementation
+- [x] ELM327 K-Line configuration
+- [x] 4800 baud configuration
+- [x] ECU initialization (BF / FF)
+- [x] Single-address read (A8 / E8)
+- [x] SSM2 packet codec integration
+- [x] Frame header and length validation
+- [x] Checksum validation
+- [x] HEX response parsing
+- [x] ECU identity caching
+- [x] Concurrent operation serialization
+- [x] Timeout and cancellation handling
+- [x] Read-only command restrictions
+- [x] CAN / K-Line session isolation
+- [x] Session lifecycle management
+- [x] TCP simulator integration
+- [x] RED / GREEN / REFACTOR
+- [x] Linux and Windows QA
+
+Results:
+- 352 tests passed (54 new tests)
+- Ruff: passed
+- mypy: passed
+- No new dependencies
+- No regressions
+
+Technical debt:
+- Exclusive driver ownership enforcement
+- Additional transport close failure handling
+- ECU capability and address validation
+- ELM327 K-Line compatibility verification
+
+Hardware validation: pending.
+K-Line transport remains experimental until
+physical hardware validation is completed.
