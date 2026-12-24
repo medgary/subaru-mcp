@@ -399,3 +399,23 @@ Current regression baseline: 810 passing automated tests.
 - Physical hardware validation pending.
 - Diagnostic scenarios use synthetic engine data.
 - Network fault injection and response delays deferred to Sprint 04.6.3.3.
+
+### Sprint 05.2 — RomRaider Parameter Definitions
+
+- [x] 05.2.1 — Definition Research & SDD
+- [x] 05.2.2 — XML Parser
+- [x] 05.2.3 — Parameter Mapping & Conversion
+- [x] 05.2.4 — Integration & Final QA
+
+Status: Software complete
+Regression: 929 passing tests
+
+### Sprint 05.3 — Capability Discovery & Parameter Resolution
+
+Status: Next
+
+- [ ] Capability resolution specification
+- [ ] SSM capability resolution
+- [ ] OBD-II capability resolution
+- [ ] Resolved parameter catalog
+- [ ] Integration & Final QA

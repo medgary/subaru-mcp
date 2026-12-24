@@ -411,3 +411,16 @@ Diagnostic scenarios are synthetic and do not represent verified Subaru ECU beha
 Validation: 80 dedicated registry tests, 810 total automated tests passing.
 
 RomRaider definition import, ECU capability resolution and telemetry collection are planned for subsequent stages.
+
+### RomRaider Parameter Definitions
+
+- Secure XML parser with resource limits.
+- Immutable parameter registry.
+- Explicit parameter and unit selection.
+- Eight supported SSM diagnostic parameters.
+- Four safe arithmetic conversions.
+- Source provenance and SHA-256 tracking.
+- End-to-end CAN and K-Line simulator integration.
+- Compatibility with four researched RomRaider XML versions.
+
+Validation: 929 passing tests, Ruff and Mypy clean.
