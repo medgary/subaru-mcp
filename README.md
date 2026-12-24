@@ -478,3 +478,11 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - No additional dependencies.
 
 **Current test baseline:** 1396 passed.
+
+
+- Immutable telemetry failure model.
+- Data quality classification: GOOD, MISSING, INVALID, ERROR.
+- Eight diagnostic failure categories.
+- Unified telemetry record type.
+- Optional raw evidence preservation for failed readings.
+- 1470 automated tests passing.
