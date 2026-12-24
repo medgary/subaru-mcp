@@ -395,3 +395,19 @@ python -m subaru_mcp.simulator --fault-profile unstable_connection
 - Physical ELM327 and vehicle validation pending.
 
 Diagnostic scenarios are synthetic and do not represent verified Subaru ECU behavior.
+
+### Parameter Registry
+
+- Immutable parameter definitions and read-only registry.
+- Unified OBD-II and SSM2 parameter metadata.
+- Strict address, byte length, protocol and capability validation.
+- Reuse of existing OBD-II PID definitions.
+- Parameter priorities and target polling frequencies.
+- Explicit parameter source and provenance.
+- Safe conversion identifiers without arbitrary expression execution.
+- Deterministic lookup, filtering and alias support.
+- Independent of diagnostic transport and ECU connections.
+
+Validation: 80 dedicated registry tests, 810 total automated tests passing.
+
+RomRaider definition import, ECU capability resolution and telemetry collection are planned for subsequent stages.

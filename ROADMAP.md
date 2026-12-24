@@ -359,6 +359,20 @@ Limitations:
 - Fault decisions are not yet executed by SimulatorServer.
 - Physical adapter failure characteristics are not validated.
 
+### Sprint 05 — Parameter Registry & Telemetry Collector
+
+- [x] 05.1 — Parameter Registry Model
+- [ ] 05.2 — RomRaider Parameter Definitions
+- [ ] 05.3 — Capability Discovery & Parameter Resolution
+- [ ] 05.4 — Telemetry Sample Model & Timestamping
+- [ ] 05.5 — Priority Polling Scheduler
+- [ ] 05.6 — Telemetry Collector & Session Management
+- [ ] 05.7 — Ring Buffer & Diagnostic Triggers
+- [ ] 05.8 — SQLite Persistence
+- [ ] 05.9 — Integration & Final QA
+
+Current regression baseline: 810 passing automated tests.
+
 ### Sprint 04.6.3.2 — Diagnostic Scenarios
 
 **Status:** Completed
