@@ -10,3 +10,7 @@ RR-006: conversion expressions are data only. No evaluation or registry construc
 Proposed records: RomRaiderAddress(address, length, bit); RomRaiderConversion(units, expression, storage_type, endian, has_replacements); RomRaiderParameter(id, name, description, addresses, capability, conversions, target, source, sha256). Use immutable tuples and optional fields. Exact API and validation tests precede GREEN.
 
 Acceptance: synthetic fixtures for all allowed DTD forms, UTF-8/BOM, multi-address/length metadata, malformed input, duplicate IDs, limits, derived exclusion, malicious entities, no external access. Optional local acceptance against all four files; original XML not committed. Preserve 810 baseline tests.
+
+## Final QA (local reference archive)
+
+The GREEN parser was retained unchanged. All four local reference files parsed successfully: pySSM2 91 direct definitions, TDD Stable 230, v290 235, v370 235. P63/P64/P69/P70 addresses, capability indices/bits and first conversion expression were checked in each. Original XML is not distributed in this patch. Synthetic QA adds protocol isolation, derived exclusion, mixed dependency rejection, explicit-only attributes, external DTD isolation, forbidden declarations, inclusive resource boundaries, provenance and conversion variants. Local parser suite: 48 passed. Full Windows regression expected: 858 tests; Ruff and mypy remain to be verified on Windows. This is not a comprehensive XML security audit; mapping and hardware validation remain out of scope.
