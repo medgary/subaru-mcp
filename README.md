@@ -193,3 +193,16 @@ K-Line support remains experimental.
 
 Software QA: 429 tests passed.
 Hardware validation: pending.
+
+### Virtual ECU Simulator
+
+- Deterministic virtual ECU model.
+- Configurable SSM ID, ROM ID and capability bitmap.
+- Isolated virtual address memory.
+- CAN and K-Line SSM2 initialization.
+- Single-address and multi-address SSM2 reads.
+- Strict request and configuration validation.
+- Local virtual memory mutation for diagnostic scenarios.
+- Rejection of unsupported and write requests.
+- 59 dedicated unit and QA tests.
+- No additional dependencies.
