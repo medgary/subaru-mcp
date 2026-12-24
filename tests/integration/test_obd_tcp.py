@@ -76,7 +76,7 @@ async def test_recovery() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "command", ["04", "08", "ATSH7E0", "0120", "010C\r04", "ATI", "ATSP0", "", "010c"]
+    "command", ["04", "08", "ATSH7E0", "0140", "010C\r04", "ATI", "ATSP0", "", "010c"]
 )
 async def test_allowlist(command: str) -> None:
     async with session([b"410C1F40\r>"]) as (driver, commands, _):

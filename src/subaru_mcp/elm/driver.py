@@ -37,6 +37,7 @@ _OBD_ALLOWED = frozenset(
         "010F",
         "0110",
         "0111",
+        "0120",
         "0133",
     }
 )
@@ -172,7 +173,8 @@ class ElmDriver:
         )
         if not lines:
             raise ElmProtocolError("Empty response")
-        for line in lines:
-            if line in _ERRORS:
-                raise ElmResponseError(line)
+        if any(line in _ERRORS for line in lines):
+            if len(lines) != 1:
+                raise ElmProtocolError("Mixed or multiple adapter error lines")
+            raise ElmResponseError(lines[0])
         return lines
