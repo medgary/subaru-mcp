@@ -308,3 +308,19 @@ Known limitations:
 - Physical hardware validation pending.
 - Diagnostic scenarios use synthetic engine data.
 - Network fault injection and response delays deferred to Sprint 04.6.3.3.
+
+
+### Fault Injection Engine
+
+- Deterministic request-indexed fault scheduling.
+- Seven fault kinds.
+- Immutable fault definitions and schedules.
+- Built-in profiles:
+  - unstable_connection
+  - slow_ecu
+- Reset and independent engine instances.
+- Strict parameter validation.
+- No automatic profile repetition.
+- No additional runtime dependencies.
+
+TCP fault execution is planned for Sprint 04.6.3.3.2.

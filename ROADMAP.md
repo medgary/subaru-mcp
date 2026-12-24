@@ -338,6 +338,27 @@ Remaining limitations:
 - Response delays and fault injection pending.
 - Full ELM327 specification emulation is out of scope.
 
+### Sprint 04.6.3.3.1 — Fault Injection Engine
+
+Status: Completed
+
+Results:
+
+- Deterministic fault scheduling implemented.
+- Immutable fault model implemented.
+- Seven fault kinds supported.
+- Two named fault profiles implemented.
+- Reset and instance isolation verified.
+- 55 new tests added.
+- Final regression: 673 passed.
+- Ruff, Mypy and pip checks passed.
+- No new runtime dependencies.
+
+Limitations:
+
+- Fault decisions are not yet executed by SimulatorServer.
+- Physical adapter failure characteristics are not validated.
+
 ### Sprint 04.6.3.2 — Diagnostic Scenarios
 
 **Status:** Completed
