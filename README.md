@@ -206,3 +206,23 @@ Hardware validation: pending.
 - Rejection of unsupported and write requests.
 - 59 dedicated unit and QA tests.
 - No additional dependencies.
+
+### Virtual ELM327 Adapter & TCP Server
+
+- Stateful virtual ELM327 adapter.
+- AT command emulation.
+- Echo, spaces and linefeed configuration.
+- Automatic protocol detection emulation.
+- OBD-II Mode 01 and supported PID discovery.
+- SSM2 CAN and K-Line communication.
+- CAN multiline CAF1 response formatting.
+- K-Line response framing and checksum.
+- Asynchronous localhost TCP server.
+- Dynamic port allocation.
+- Fragmented TCP request handling.
+- Single active client.
+- Immutable command log snapshots.
+- Rejection of unsupported and write commands.
+- End-to-end integration with existing diagnostic clients.
+- 41 dedicated functional and QA tests.
+- No additional dependencies.
