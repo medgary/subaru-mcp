@@ -226,3 +226,58 @@ Hardware validation: pending.
 - End-to-end integration with existing diagnostic clients.
 - 41 dedicated functional and QA tests.
 - No additional dependencies.
+
+
+### Diagnostic Scenario Engine
+
+The simulator includes a deterministic scenario engine with manually controlled virtual time.
+
+Features:
+
+- VirtualClock with manual time advancement and reset.
+- Immutable engine states, scenario events and snapshots.
+- Validated scenario timelines.
+- Discrete state transitions without interpolation.
+- Engine RPM, coolant temperature, calculated load and cylinder roughness.
+- Deterministic scenario replay.
+- Independent scenario instances using separate virtual clocks.
+- Binary search for efficient timeline lookup.
+- No dependency on system time or background tasks.
+
+The scenario engine is covered by 46 dedicated functional and QA tests.
+
+Engine states are synthetic. Integration with Virtual ECU and Virtual ELM327 is planned for subsequent development stages.
+
+
+#### Sprint 04.6.3.1 — Scenario Model & Virtual Clock
+
+Status: Completed
+
+Delivered:
+
+- Deterministic VirtualClock.
+- Immutable EngineState, ScenarioEvent and ScenarioSnapshot.
+- ScenarioEngine with validated timelines.
+- Efficient state lookup using binary search.
+- Deterministic reset and replay.
+- Input validation and overflow protection.
+- Scenario engine specification.
+
+Quality assurance:
+
+- 26 functional tests.
+- 20 additional QA tests.
+- 575 total tests passed.
+- Ruff format and lint checks passed.
+- Mypy: 25 source files, no issues.
+- Dependency integrity check passed.
+- No new dependencies.
+
+Known limitations:
+
+- Virtual time uses floating-point representation.
+- State transitions are discrete, without interpolation.
+- Independent scenarios require separate VirtualClock instances.
+- Engine states and cylinder roughness values are synthetic.
+- Virtual ECU and Virtual ELM327 integration is pending.
+- Hardware validation remains deferred.
