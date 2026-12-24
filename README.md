@@ -324,3 +324,23 @@ Known limitations:
 - No additional runtime dependencies.
 
 TCP fault execution is planned for Sprint 04.6.3.3.2.
+
+### TCP Fault Injection
+
+- Deterministic fault scheduling.
+- Response delays and fragmentation.
+- Simulated connection loss.
+- Missing, corrupted and truncated responses.
+- Fault counter persistence across connections.
+- Explicit reconnection.
+- Async server shutdown and resource cleanup.
+- End-to-end ElmDriver fault handling.
+- Backward compatibility without fault injection.
+- Read-only diagnostic safety.
+
+### Quality Assurance
+
+- 695 passing tests.
+- 27 source modules checked by Mypy.
+- Ruff formatting and linting passed.
+- No broken dependencies.

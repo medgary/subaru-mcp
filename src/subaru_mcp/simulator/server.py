@@ -4,13 +4,21 @@ import asyncio
 from contextlib import suppress
 
 from subaru_mcp.simulator.elm import VirtualElm
+from subaru_mcp.simulator.faults import Fault, FaultInjectionEngine, FaultKind
 
 
 class SimulatorServer:
-    def __init__(self, adapter: VirtualElm, *, port: int = 0) -> None:
+    def __init__(
+        self,
+        adapter: VirtualElm,
+        *,
+        port: int = 0,
+        faults: FaultInjectionEngine | None = None,
+    ) -> None:
         if type(port) is not int or not 0 <= port <= 65535:
             raise ValueError("Invalid port")
         self._adapter = adapter
+        self._faults = faults
         self._requested_port = port
         self._server: asyncio.Server | None = None
         self._client: asyncio.StreamWriter | None = None
@@ -38,6 +46,10 @@ class SimulatorServer:
     def _accept(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
+        if self._client is not None or self._server is None:
+            writer.close()
+            return
+        self._client = writer
         task = asyncio.create_task(self._serve(reader, writer))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -46,15 +58,19 @@ class SimulatorServer:
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
         try:
-            if self._client is not None or self._server is None:
-                return
-            self._client = writer
             while True:
                 raw = await reader.readuntil(b"\r")
                 command = raw[:-1].decode("ascii")
                 self._commands.append(command)
-                writer.write(self._adapter.exchange(command))
-                await writer.drain()
+                fault = (
+                    self._faults.next_fault()
+                    if self._faults is not None
+                    else Fault(FaultKind.NORMAL)
+                )
+                response = self._adapter.exchange(command)
+                if fault.kind is FaultKind.DISCONNECT:
+                    return
+                await self._send_response(writer, response, fault)
         except (
             OSError,
             asyncio.IncompleteReadError,
@@ -69,13 +85,43 @@ class SimulatorServer:
             if self._client is writer:
                 self._client = None
 
+    async def _send_response(
+        self, writer: asyncio.StreamWriter, response: bytes, fault: Fault
+    ) -> None:
+        if fault.kind is FaultKind.NO_RESPONSE:
+            return
+        if fault.kind is FaultKind.DELAY:
+            await asyncio.sleep(fault.delay)
+        elif fault.kind is FaultKind.CORRUPTION:
+            response = b"\xff" + response[1:]
+        elif fault.kind is FaultKind.TRUNCATION:
+            response = response[:-1][: fault.size]
+        elif fault.kind is FaultKind.FRAGMENTATION:
+            for offset in range(0, len(response), fault.size):
+                writer.write(response[offset : offset + fault.size])
+                await writer.drain()
+                await asyncio.sleep(0)
+            return
+        writer.write(response)
+        await writer.drain()
+
     async def close(self) -> None:
         async with self._lock:
-            if self._server is not None:
-                self._server.close()
-                if self._client is not None:
-                    self._client.close()
-                await self._server.wait_closed()
-                self._server = None
-            if self._tasks:
-                await asyncio.gather(*tuple(self._tasks))
+            server = self._server
+            self._server = None
+            if server is not None:
+                server.close()
+            client = self._client
+            if client is not None:
+                client.close()
+            tasks = tuple(self._tasks)
+            for task in tasks:
+                task.cancel()
+            if tasks:
+                await asyncio.gather(*tasks, return_exceptions=True)
+            if client is not None:
+                with suppress(OSError):
+                    await client.wait_closed()
+            self._client = None
+            if server is not None:
+                await server.wait_closed()
