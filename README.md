@@ -344,3 +344,54 @@ TCP fault execution is planned for Sprint 04.6.3.3.2.
 - 27 source modules checked by Mypy.
 - Ruff formatting and linting passed.
 - No broken dependencies.
+
+
+### SSM2 Simulator
+
+Standalone deterministic Subaru ECU and ELM327 simulator.
+
+Features:
+
+- Virtual ECU with configurable identity, capabilities and memory.
+- Virtual ELM327 adapter with asynchronous TCP server.
+- Read-only OBD-II and SSM2 CAN / K-Line support.
+- Deterministic diagnostic scenarios and virtual clock.
+- Configurable network fault injection.
+- Standalone CLI with automatic virtual time progression.
+- Loopback-only TCP binding.
+- Graceful shutdown and resource cleanup.
+
+#### Usage
+
+```powershell
+python -m subaru_mcp.simulator --help
+python -m subaru_mcp.simulator --list-scenarios
+python -m subaru_mcp.simulator --list-fault-profiles
+```
+
+Start a simulated P0304 diagnostic scenario:
+
+```powershell
+python -m subaru_mcp.simulator --scenario p0304_hot_load --protocol 6 --port 35000
+```
+
+Freeze virtual time:
+
+```powershell
+python -m subaru_mcp.simulator --scenario p0304_hot_load --time-scale 0
+```
+
+Enable network fault injection:
+
+```powershell
+python -m subaru_mcp.simulator --fault-profile unstable_connection
+```
+
+#### Quality assurance
+
+- 718 automated tests passed.
+- Ruff and Mypy checks passed.
+- No new external dependencies.
+- Physical ELM327 and vehicle validation pending.
+
+Diagnostic scenarios are synthetic and do not represent verified Subaru ECU behavior.
