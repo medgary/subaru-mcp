@@ -24,8 +24,18 @@ class VirtualElm:
             raise ValueError("Unsupported protocol")
         self._ecu = ecu
         self._protocol = protocol
-        self._obd = dict(obd or {})
-        for pid, payload in self._obd.items():
+        self._obd: dict[int, bytes] = {}
+        self.set_obd_payloads(obd if obd is not None else {})
+        self._echo = True
+        self._spaces = True
+        self._linefeeds = False
+        self._automatic = True
+        self._configured = 0
+
+    def set_obd_payloads(self, obd: Mapping[int, bytes]) -> None:
+        """Replace local simulator data without changing adapter settings."""
+        updated = dict(obd)
+        for pid, payload in updated.items():
             if (
                 type(pid) is not int
                 or pid == 0
@@ -34,11 +44,7 @@ class VirtualElm:
                 or len(payload) != PID_LENGTHS[pid]
             ):
                 raise ValueError("Invalid OBD payload")
-        self._echo = True
-        self._spaces = True
-        self._linefeeds = False
-        self._automatic = True
-        self._configured = 0
+        self._obd = updated
 
     def _hex(self, data: bytes) -> str:
         return (data.hex(" ") if self._spaces else data.hex()).upper()

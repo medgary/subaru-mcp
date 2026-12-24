@@ -24,7 +24,7 @@ class ScenarioSnapshot:
     state: EngineState
 
 
-def _validate_state(state: EngineState) -> None:
+def validate_state(state: EngineState) -> None:
     if not isinstance(state, EngineState):
         raise TypeError("Invalid engine state")
     if type(state.rpm) is not int or not 0 <= state.rpm <= 16383:
@@ -53,7 +53,7 @@ class ScenarioEngine:
                 raise ValueError("Invalid scenario event")
             if event.at <= previous or (index == 0 and event.at != 0):
                 raise ValueError("Timeline must start at zero and strictly increase")
-            _validate_state(event.state)
+            validate_state(event.state)
             previous = event.at
         self._scenario = scenario
         self._times = tuple(event.at for event in scenario)

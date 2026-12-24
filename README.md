@@ -281,3 +281,30 @@ Known limitations:
 - Engine states and cylinder roughness values are synthetic.
 - Virtual ECU and Virtual ELM327 integration is pending.
 - Hardware validation remains deferred.
+
+### Sprint 04.6.3.2 — Diagnostic Scenarios
+
+**Status:** Completed
+
+**Deliverables:**
+- Five deterministic diagnostic scenarios.
+- Synchronized Virtual ECU and Virtual ELM327 data.
+- OBD-II payload encoding and SSM2 capability simulation.
+- Deterministic reset and instance isolation.
+- CAN and K-Line end-to-end integration tests.
+
+**Final QA:**
+- Functional tests added: 19
+- Additional QA tests: 24
+- Total new tests: 43
+- Total regression suite: 618 passed
+- Windows pytest execution time: 6.57s
+- Ruff: passed
+- Mypy: passed (26 source files)
+- Dependency check: passed
+- Git diff check: passed
+
+**Remaining limitations:**
+- Physical hardware validation pending.
+- Diagnostic scenarios use synthetic engine data.
+- Network fault injection and response delays deferred to Sprint 04.6.3.3.
