@@ -172,3 +172,24 @@ K-Line support is currently experimental.
 Software QA: 388 tests passed.
 Hardware validation: pending.
 K-Line support remains experimental.
+
+### SSM2 Client
+
+- Unified protocol-independent SSM2 client.
+- ECU identification and identity caching.
+- SSM ID, ROM ID and capability discovery.
+- RomRaider-compatible capability bit indexing.
+- Distinction between unsupported and unknown capabilities.
+- Single-address and sequential multi-address reading.
+- Address validation before I/O.
+- Immutable reading and identity models.
+- Raw SSM2 response body preservation.
+- Concurrent operation serialization.
+- Cancellation and cleanup error handling.
+- Safe client lifecycle management.
+- End-to-end CAN and K-Line TCP simulator tests.
+- Strict read-only operation.
+- No additional dependencies.
+
+Software QA: 429 tests passed.
+Hardware validation: pending.

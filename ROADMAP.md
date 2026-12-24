@@ -263,3 +263,41 @@ Remaining limitations:
 - Experimental K-Line configuration
 - Real adapter CAF1 response validation
 - ECU capability and parameter address validation
+
+### Sprint 04.5 — SSM2 Client
+
+Status: COMPLETE (software)
+
+- [x] Unified SsmClient API
+- [x] ECU identification
+- [x] Identity caching
+- [x] ECU capability discovery
+- [x] Capability bit validation
+- [x] Single-address reading
+- [x] Sequential multi-address reading
+- [x] Batch prevalidation
+- [x] Immutable data models
+- [x] Raw response preservation
+- [x] Concurrent operation serialization
+- [x] Cancellation and cleanup handling
+- [x] Client lifecycle management
+- [x] CAN and K-Line TCP integration
+- [x] RED / GREEN / REFACTOR
+- [x] Linux and Windows software QA
+- [x] Ruff and mypy checks
+- [x] Dependency validation
+- [ ] Real hardware validation
+
+Results:
+- Baseline: 388 tests
+- RED: 24 failed, 388 passed
+- GREEN: 412 passed
+- REFACTOR: 429 passed
+- New tests: 41
+- New dependencies: none
+
+Remaining limitations:
+- Real ELM327 and ECU compatibility
+- Exclusive transport ownership by caller contract
+- Mutable address sequence handling while waiting for lock
+- ECU-specific parameter availability
