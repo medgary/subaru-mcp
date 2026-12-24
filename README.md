@@ -424,3 +424,28 @@ RomRaider definition import, ECU capability resolution and telemetry collection 
 - Compatibility with four researched RomRaider XML versions.
 
 Validation: 929 passing tests, Ruff and Mypy clean.
+
+
+### Capability Discovery & Parameter Resolution
+
+- Immutable capability resolution model.
+- SUPPORTED, UNSUPPORTED and UNKNOWN parameter states.
+- SSM capability resolution using ECU identity.
+- Extended OBD-II PID discovery (0100 / 0120).
+- Immutable OBD-II capability evidence.
+- OBD-II capability resolution, including PID 0x33.
+- Immutable resolved parameter catalog.
+- Filtering by protocol, capability status and priority.
+- Session-scoped capability snapshots.
+- Supported parameter selection for future telemetry polling.
+- End-to-end CAN and K-Line simulator integration.
+- Independent SSM and OBD-II diagnostic sessions.
+- Read-only ECU communication.
+
+### Quality Assurance
+
+- 1254 passing automated tests.
+- Ruff formatting and lint checks passed.
+- Mypy strict checks passed for 38 source files.
+- No broken dependencies.
+- Hardware validation pending.

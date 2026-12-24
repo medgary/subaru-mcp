@@ -419,3 +419,36 @@ Status: Next
 - [ ] OBD-II capability resolution
 - [ ] Resolved parameter catalog
 - [ ] Integration & Final QA
+
+
+
+### Sprint 05.3 — Capability Discovery & Parameter Resolution
+
+**Status: COMPLETED (software validation)**
+
+- [x] 05.3.1 — Capability Model & SDD
+- [x] 05.3.2 — SSM Capability Resolver
+- [x] 05.3.3 — OBD-II Capability Resolver
+  - [x] 05.3.3.1 — OBD Capability Evidence Model & SDD
+  - [x] 05.3.3.2 — Extended PID Discovery
+  - [x] 05.3.3.3 — OBD-II Capability Resolver
+  - [x] 05.3.3.4 — Simulator Integration & Final QA
+- [x] 05.3.4 — Resolved Parameter Catalog
+- [x] 05.3.5 — Integration & Final QA
+
+Acceptance results:
+
+- 1254 passing tests.
+- 325 new tests during Sprint 05.3.
+- Ruff, Mypy and dependency checks passed.
+- CAN and K-Line simulator acceptance passed.
+- No new runtime dependencies.
+- Hardware validation remains pending.
+
+Architecture readiness: `docs/architecture/capability-readiness.md`
+
+### Sprint 05.4 — Telemetry Sample Model & Timestamping
+
+**Status: NEXT**
+
+Current baseline: 1254 passing tests.
