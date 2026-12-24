@@ -1,0 +1,1 @@
+"""Deterministic polling schedule contracts."""

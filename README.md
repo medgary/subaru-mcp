@@ -507,3 +507,15 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Diagnostic fault injection integration.
 - Priority polling scheduler architecture readiness.
 - 1537 automated tests passing.
+
+
+### Priority Polling Scheduler
+
+- Immutable polling task model.
+- Deterministic polling schedule construction.
+- Capability-aware parameter selection.
+- Protocol-specific polling schedules.
+- Exact frequency-to-interval conversion.
+- Nanosecond-based monotonic scheduling.
+- Strict polling configuration validation.
+- 1585 automated tests passing.
