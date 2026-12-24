@@ -25,3 +25,9 @@ The registry accepts metadata only: even a valid frequency or multi-byte range
 is not a guarantee of scheduling feasibility or ECU support. PID 33 remains
 unresolved by first-page discovery. ValueError is retained for invalid enum
 metadata as required by REG-007 (local Ruff TRY004 suppression).
+
+## Sprint 05.2.3 extension
+
+REG-005 now also permits `percent_u8`, `temperature_offset_40` and
+`signed_percent_u8` for byte_length 1 only. Existing identity and OBD behavior
+is unchanged. Arithmetic execution is isolated in mapping.convert_u8.

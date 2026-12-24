@@ -84,8 +84,15 @@ class ParameterDefinition:
             raise ValueError("Invalid SSM address or length")
         if self.address + self.byte_length - 1 > 0xFFFFFF:
             raise ValueError("SSM address range overflow")
-        if not isinstance(self.conversion, str) or self.conversion != "identity":
+        if not isinstance(self.conversion, str) or self.conversion not in (
+            "identity",
+            "percent_u8",
+            "temperature_offset_40",
+            "signed_percent_u8",
+        ):
             raise ValueError("Invalid SSM conversion")
+        if self.conversion != "identity" and self.byte_length != 1:
+            raise ValueError("Unsigned-byte conversion requires one byte")
         capability = self.capability
         if not isinstance(capability, Capability):
             raise ValueError("SSM capability required")  # noqa: TRY004
