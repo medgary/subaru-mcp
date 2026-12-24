@@ -1,6 +1,7 @@
 """Read-only SSM transport contract and exclusive adapter session."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError
@@ -22,6 +23,8 @@ class SsmElmSession:
     """Exclusive adapter session; the caller must not share its driver."""
 
     def __init__(self, driver: ElmDriver) -> None:
+        self._owner = object()
+        driver._claim(self._owner)
         self.driver = driver
         self._lock = asyncio.Lock()
         self._closed = False
@@ -51,18 +54,28 @@ class SsmElmSession:
             )
             try:
                 for command in commands:
-                    if await exchange(command) != ("OK",):
+                    if await exchange(command, _owner=self._owner) != ("OK",):
                         raise ElmProtocolError(f"{mode} configuration not acknowledged")
-            except (Exception, asyncio.CancelledError):
-                await self._close()
+            except (Exception, asyncio.CancelledError) as exc:
+                await preserve_cleanup(self._close, exc)
                 raise
             self._configured = mode
 
     async def _close(self) -> None:
         if not self._closed:
             self._closed = True
+            self.driver._retire()
             await self.driver.transport.close()
 
     async def close(self) -> None:
         async with self._lock:
             await self._close()
+
+
+async def preserve_cleanup(
+    close: Callable[[], Awaitable[None]], primary: BaseException
+) -> None:
+    try:
+        await close()
+    except (Exception, asyncio.CancelledError) as cleanup:  # noqa: BLE001
+        primary.add_note(f"Cleanup failed: {cleanup!r}")

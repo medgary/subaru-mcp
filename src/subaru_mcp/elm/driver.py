@@ -59,6 +59,16 @@ class ElmDriver:
         self.timeout = timeout
         self.max_response = max_response
         self._lock = asyncio.Lock()
+        self._owner: object | None = None
+        self._retired = False
+
+    def _claim(self, owner: object) -> None:
+        if self._owner is not None or self._retired or self._lock.locked():
+            raise ElmProtocolError("Driver unavailable for SSM session")
+        self._owner = owner
+
+    def _retire(self) -> None:
+        self._retired = True
 
     async def command(self, command: str) -> tuple[str, ...]:
         return await self._exchange(command, _ALLOWED)
@@ -71,35 +81,51 @@ class ElmDriver:
         """Explicit read-only Mode 01 exchange."""
         return await self._exchange(command, _OBD_ALLOWED)
 
-    async def ssm_config_command(self, command: str) -> tuple[str, ...]:
+    async def ssm_config_command(
+        self, command: str, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
         """Explicit adapter configuration for SSM2 CAN only."""
-        return await self._exchange(command, _SSM_CONFIG_ALLOWED)
+        return await self._exchange(command, _SSM_CONFIG_ALLOWED, owner=_owner)
 
-    async def ssm_can_initialize(self) -> tuple[str, ...]:
+    async def ssm_can_initialize(
+        self, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
         command = encode_init(True).hex().upper()
-        return await self._exchange(command, frozenset({command}))
+        return await self._exchange(command, frozenset({command}), owner=_owner)
 
-    async def ssm_can_read(self, address: int) -> tuple[str, ...]:
+    async def ssm_can_read(
+        self, address: int, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
         command = encode_read([address]).hex().upper()
-        return await self._exchange(command, frozenset({command}))
+        return await self._exchange(command, frozenset({command}), owner=_owner)
 
-    async def ssm_kline_config_command(self, command: str) -> tuple[str, ...]:
-        return await self._exchange(command, _SSM_KLINE_CONFIG_ALLOWED)
+    async def ssm_kline_config_command(
+        self, command: str, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
+        return await self._exchange(command, _SSM_KLINE_CONFIG_ALLOWED, owner=_owner)
 
-    async def ssm_kline_initialize(self) -> tuple[str, ...]:
+    async def ssm_kline_initialize(
+        self, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
         body = encode_init(False)
         command = (bytes([len(body)]) + body).hex().upper()
-        return await self._exchange(command, frozenset({command}))
+        return await self._exchange(command, frozenset({command}), owner=_owner)
 
-    async def ssm_kline_read(self, address: int) -> tuple[str, ...]:
+    async def ssm_kline_read(
+        self, address: int, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
         body = encode_read([address])
         command = (bytes([len(body)]) + body).hex().upper()
-        return await self._exchange(command, frozenset({command}))
+        return await self._exchange(command, frozenset({command}), owner=_owner)
 
-    async def _exchange(self, command: str, allowed: frozenset[str]) -> tuple[str, ...]:
+    async def _exchange(
+        self, command: str, allowed: frozenset[str], *, owner: object | None = None
+    ) -> tuple[str, ...]:
         if command not in allowed:
             raise ElmCommandRejected("Command is not allowed")
         async with self._lock:
+            if self._retired or self._owner is not owner:
+                raise ElmProtocolError("Driver unavailable for this exchange")
             try:
                 async with asyncio.timeout(self.timeout):
                     await self.transport.write(command.encode("ascii") + b"\r")
@@ -107,8 +133,13 @@ class ElmDriver:
             except ElmResponseError:
                 # A complete, framed adapter error leaves the stream synchronized.
                 raise
-            except (Exception, asyncio.CancelledError):
-                await self.transport.close()
+            except (Exception, asyncio.CancelledError) as exc:
+                if self._owner is not None:
+                    self._retire()
+                try:
+                    await self.transport.close()
+                except (Exception, asyncio.CancelledError) as cleanup:  # noqa: BLE001
+                    exc.add_note(f"Cleanup failed: {cleanup!r}")
                 raise
 
     async def _read_response(self, command: str) -> tuple[str, ...]:

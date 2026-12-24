@@ -11,7 +11,7 @@ from subaru_mcp.ssm.codec import (
     decode_read,
     encode_read,
 )
-from subaru_mcp.ssm.transport import SsmElmSession
+from subaru_mcp.ssm.transport import SsmElmSession, preserve_cleanup
 
 
 def _parse_response(lines: tuple[str, ...]) -> bytes:
@@ -49,13 +49,17 @@ class SsmKlineTransport:
                 return self._identity
             try:
                 await self.session.configure_kline()
-                body = _parse_response(await self.session.driver.ssm_kline_initialize())
+                body = _parse_response(
+                    await self.session.driver.ssm_kline_initialize(
+                        _owner=self.session._owner
+                    )
+                )
                 decode_init(body, is_can=False)
             except SsmCodecError as exc:
-                await self._close()
+                await preserve_cleanup(self._close, exc)
                 raise ElmProtocolError("Invalid ECU identity") from exc
-            except (Exception, asyncio.CancelledError):
-                await self._close()
+            except (Exception, asyncio.CancelledError) as exc:
+                await preserve_cleanup(self._close, exc)
                 raise
             self._identity = body
             return body
@@ -68,14 +72,16 @@ class SsmKlineTransport:
             encode_read([address])
             try:
                 body = _parse_response(
-                    await self.session.driver.ssm_kline_read(address)
+                    await self.session.driver.ssm_kline_read(
+                        address, _owner=self.session._owner
+                    )
                 )
                 decode_read(body, count=1)
             except SsmCodecError as exc:
-                await self._close()
+                await preserve_cleanup(self._close, exc)
                 raise ElmProtocolError("Invalid ECU read response") from exc
-            except (Exception, asyncio.CancelledError):
-                await self._close()
+            except (Exception, asyncio.CancelledError) as exc:
+                await preserve_cleanup(self._close, exc)
                 raise
             return body
 

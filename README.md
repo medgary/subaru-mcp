@@ -154,3 +154,21 @@ simulated ELM327 and ECU responses.
 
 Physical adapter compatibility remains unverified.
 K-Line support is currently experimental.
+
+### SSM2 Transport Integration
+
+- Unified CAN and K-Line transport interface.
+- Protocol-based SSM2 transport factory.
+- Exclusive ElmDriver session ownership.
+- Isolation of OBD-II and SSM2 operations.
+- Strict read-only command allowlists.
+- Primary exception preservation during cleanup.
+- Closed driver reuse prevention.
+- Individual CAF1 frame length validation.
+- End-to-end protocol detection and SSM2 TCP simulator tests.
+- No automatic protocol fallback.
+- No additional dependencies.
+
+Software QA: 388 tests passed.
+Hardware validation: pending.
+K-Line support remains experimental.

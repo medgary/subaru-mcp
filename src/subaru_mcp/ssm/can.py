@@ -5,7 +5,7 @@ import re
 
 from subaru_mcp.elm.driver import ElmProtocolError
 from subaru_mcp.ssm.codec import SsmCodecError, decode_init, decode_read, encode_read
-from subaru_mcp.ssm.transport import SsmElmSession
+from subaru_mcp.ssm.transport import SsmElmSession, preserve_cleanup
 
 
 def _hex_bytes(line: str) -> bytes:
@@ -26,7 +26,11 @@ def _parse_response(lines: tuple[str, ...]) -> bytes:
         label, separator, payload = line.partition(":")
         if not separator or label.upper() != f"{index % 16:X}":
             raise ElmProtocolError("Invalid CAN response sequence")
-        body.extend(_hex_bytes(payload))
+        chunk = _hex_bytes(payload)
+        size = 6 if index == 0 else min(7, expected - len(body))
+        if len(chunk) != size:
+            raise ElmProtocolError("Invalid CAN frame length")
+        body.extend(chunk)
     if not expected or len(body) != expected:
         raise ElmProtocolError("Invalid CAN response length")
     return bytes(body)
@@ -58,13 +62,17 @@ class SsmCanTransport:
                 return self._identity
             try:
                 await self.session.configure_can()
-                body = _parse_response(await self.session.driver.ssm_can_initialize())
+                body = _parse_response(
+                    await self.session.driver.ssm_can_initialize(
+                        _owner=self.session._owner
+                    )
+                )
                 decode_init(body, is_can=True)
             except SsmCodecError as exc:
-                await self._close()
+                await preserve_cleanup(self._close, exc)
                 raise ElmProtocolError("Invalid ECU identity") from exc
-            except (Exception, asyncio.CancelledError):
-                await self._close()
+            except (Exception, asyncio.CancelledError) as exc:
+                await preserve_cleanup(self._close, exc)
                 raise
             self._identity = body
             return body
@@ -76,13 +84,17 @@ class SsmCanTransport:
                 raise ElmProtocolError("CAN transport is not initialized")
             encode_read([address])
             try:
-                body = _parse_response(await self.session.driver.ssm_can_read(address))
+                body = _parse_response(
+                    await self.session.driver.ssm_can_read(
+                        address, _owner=self.session._owner
+                    )
+                )
                 decode_read(body, count=1)
             except SsmCodecError as exc:
-                await self._close()
+                await preserve_cleanup(self._close, exc)
                 raise ElmProtocolError("Invalid ECU read response") from exc
-            except (Exception, asyncio.CancelledError):
-                await self._close()
+            except (Exception, asyncio.CancelledError) as exc:
+                await preserve_cleanup(self._close, exc)
                 raise
             return body
 
