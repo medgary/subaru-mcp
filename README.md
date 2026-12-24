@@ -462,3 +462,19 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Protocol-specific immutable raw responses.
 - No additional runtime dependencies.
 - 63 telemetry model tests.
+
+### Clock Abstraction & Timestamping
+
+- Structural Clock protocol.
+- SystemClock with UTC and monotonic timestamps.
+- Deterministic ManualClock with integer nanosecond arithmetic.
+- Sub-microsecond remainder preservation.
+- Independent UTC correction.
+- Atomic state updates on invalid operations and overflow.
+- Immutable RequestTiming model.
+- Request latency measurement using monotonic time.
+- TelemetrySample compatibility.
+- 79 dedicated clock tests.
+- No additional dependencies.
+
+**Current test baseline:** 1396 passed.

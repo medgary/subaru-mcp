@@ -469,3 +469,19 @@ Current baseline: 1254 passing tests.
 - [ ] 05.4.3 — Data Quality & Failure Representation
 - [ ] 05.4.4 — Diagnostic Reading Mapping
 - [ ] 05.4.5 — Integration & Final QA
+
+#### Sprint 05.4 — Telemetry Sample Model & Timestamping
+
+- [x] 05.4.1 — Telemetry Sample Model & SDD
+- [x] 05.4.2 — Clock Abstraction & Timestamping
+- [ ] 05.4.3 — Data Quality & Failure Representation
+- [ ] 05.4.4 — Diagnostic Reading → Telemetry Sample Mapping
+- [ ] 05.4.5 — Integration & Final QA
+
+Sprint 05.4.2 completed:
+
+- SDD / RED / GREEN / REFACTOR completed.
+- 79 clock tests passed.
+- Full regression: 1396 passed.
+- Ruff, Mypy, Pip and Git checks passed.
+- Hardware validation remains pending.
