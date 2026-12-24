@@ -449,3 +449,16 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Mypy strict checks passed for 38 source files.
 - No broken dependencies.
 - Hardware validation pending.
+
+### Telemetry Sample Model
+
+- Immutable and hashable telemetry samples.
+- Session ID and sequence number.
+- Parameter Registry compatibility.
+- SSM and OBD-II protocol identification.
+- Timezone-aware UTC timestamps.
+- Monotonic timestamps and request latency in nanoseconds.
+- Validated finite numeric values and measurement units.
+- Protocol-specific immutable raw responses.
+- No additional runtime dependencies.
+- 63 telemetry model tests.

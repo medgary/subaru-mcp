@@ -452,3 +452,20 @@ Architecture readiness: `docs/architecture/capability-readiness.md`
 **Status: NEXT**
 
 Current baseline: 1254 passing tests.
+
+### Sprint 05.4 — Telemetry Sample Model & Timestamping
+
+- [x] 05.4.1 — Telemetry Sample Model & SDD
+  - [x] Specification
+  - [x] RED
+  - [x] GREEN
+  - [x] REFACTOR
+  - [x] Final QA
+  - [x] Documentation
+  - 63 new tests.
+  - 1317 passing tests in full regression.
+
+- [ ] 05.4.2 — Clock Abstraction & Timestamping
+- [ ] 05.4.3 — Data Quality & Failure Representation
+- [ ] 05.4.4 — Diagnostic Reading Mapping
+- [ ] 05.4.5 — Integration & Final QA
