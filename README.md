@@ -486,3 +486,10 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Unified telemetry record type.
 - Optional raw evidence preservation for failed readings.
 - 1470 automated tests passing.
+
+- Unified diagnostic reading to telemetry sample mapping.
+- OBD-II and SSM2 reading validation.
+- Safe SSM2 parameter conversion.
+- Diagnostic failure to telemetry failure mapping.
+- Timestamp, latency, unit and raw evidence preservation.
+- 1521 automated tests passing.
