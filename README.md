@@ -493,3 +493,17 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Diagnostic failure to telemetry failure mapping.
 - Timestamp, latency, unit and raw evidence preservation.
 - 1521 automated tests passing.
+
+
+### Telemetry Sample Model & Timestamping
+
+- Immutable telemetry samples and failure records.
+- System and deterministic manual clocks.
+- UTC timestamps and monotonic request timing.
+- Data quality classification and failure representation.
+- Unified OBD-II and SSM2 telemetry mapping.
+- Safe parameter conversion and raw evidence preservation.
+- End-to-end CAN and K-Line telemetry integration.
+- Diagnostic fault injection integration.
+- Priority polling scheduler architecture readiness.
+- 1537 automated tests passing.
