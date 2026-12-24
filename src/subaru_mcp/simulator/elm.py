@@ -88,9 +88,16 @@ class VirtualElm:
         if self._configured < len(config) and command == config[self._configured]:
             self._configured += 1
             return ["OK"]
-        if command == "0100":
-            mask = sum(1 << (32 - pid) for pid in self._obd if 1 <= pid <= 32)
-            return [self._hex(b"\x41\x00" + mask.to_bytes(4, "big"))]
+        if command in ("0100", "0120"):
+            base = 0 if command == "0100" else 0x20
+            mask = sum(
+                1 << (base + 32 - pid) for pid in self._obd if base < pid <= base + 32
+            )
+            if base == 0 and any(0x20 < pid <= 0x40 for pid in self._obd):
+                mask |= 1
+            if base == 0x20 and not mask:
+                return ["NO DATA"]
+            return [self._hex(bytes((0x41, base)) + mask.to_bytes(4, "big"))]
         if re.fullmatch(r"01[0-9A-F]{2}", command) and command != "01BF":
             pid = int(command[2:], 16)  # noqa: FURB166
             payload = self._obd.get(pid)

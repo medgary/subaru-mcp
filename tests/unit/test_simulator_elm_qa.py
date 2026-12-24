@@ -32,7 +32,7 @@ def test_isolation_and_bitmap():
     mapping.clear()
     first.exchange("ATE0")
     first.exchange("ATS0")
-    assert first.exchange("0100") == b"410010100000\r>"
+    assert first.exchange("0100") == b"410010100001\r>"
     assert first.exchange("0133") == b"413364\r>"
     assert second.exchange("ATI").startswith(b"ATI\r")
     assert second.exchange("010C").endswith(b"NO DATA\r>")
