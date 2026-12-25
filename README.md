@@ -683,3 +683,23 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - No automatic retries, reconnection, protocol fallback, or ECU writes.
 
 **Validation:** 22 targeted tests, 32 backward compatibility tests, and 2160 full regression tests passed.
+
+
+### Diagnostic Session Ownership & Cancellation
+
+- Unified diagnostic session management through `DiagnosticSessionOwner`.
+- Integration with `SessionLifecycle` and the failure-aware collection loop.
+- Explicit diagnostic resource initialization and cleanup callbacks.
+- Graceful stop and stop-before-run handling.
+- Shielded asynchronous resource cleanup.
+- Repeated external cancellation handling.
+- Primary exception preservation during secondary failures.
+- One-shot session execution and concurrent run protection.
+- Session configuration and clock consistency validation.
+- Terminal lifecycle transitions after resource cleanup attempts.
+- Backward compatibility with existing collection APIs.
+- No automatic retries, reconnection, protocol fallback, or ECU writes.
+
+**Validation:** 16 session owner tests, 22 failure-aware collection tests, 32 backward compatibility tests, and 2176 full regression tests passed.
+
+**Known limitations:** Cleanup has no enforced timeout. Clock failures may prevent terminal lifecycle transitions. End-to-end resource ownership integration and physical hardware validation remain pending.

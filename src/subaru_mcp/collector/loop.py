@@ -137,6 +137,14 @@ class TelemetryCollectionLoop:
     def request_stop(self) -> None:
         self._wake_event.set()
 
+    @property
+    def config(self) -> SessionConfig:
+        return self._config
+
+    @property
+    def clock(self) -> Clock:
+        return self._clock
+
     def schedule(self) -> tuple[PollingTask, ...]:
         return self._tasks
 
