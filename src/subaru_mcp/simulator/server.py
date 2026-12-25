@@ -81,7 +81,7 @@ class SimulatorServer:
         finally:
             writer.close()
             with suppress(OSError):
-                await writer.wait_closed()
+                await asyncio.shield(writer.wait_closed())
             if self._client is writer:
                 self._client = None
 

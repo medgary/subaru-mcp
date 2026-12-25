@@ -703,3 +703,23 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 **Validation:** 16 session owner tests, 22 failure-aware collection tests, 32 backward compatibility tests, and 2176 full regression tests passed.
 
 **Known limitations:** Cleanup has no enforced timeout. Clock failures may prevent terminal lifecycle transitions. End-to-end resource ownership integration and physical hardware validation remain pending.
+
+
+### Error Handling & Cancellation Integration
+
+- End-to-end integration of diagnostic session ownership, failure-aware telemetry collection, diagnostic clients, ELM327 driver, and TCP transport.
+- OBD-II, SSM2 CAN, and SSM2 K-Line integration through the TCP simulator.
+- Recoverable OBD-II NO DATA handling when session validity is confirmed.
+- Fatal diagnostic failure classification and failure record publication.
+- TCP disconnect, timeout, corrupted, truncated, and fragmented response handling.
+- Initialization and publication failure handling.
+- Graceful stop and external cancellation handling.
+- Shielded diagnostic resource cleanup.
+- Primary exception preservation during secondary failures.
+- Concurrent and repeated simulator shutdown validation.
+- Simulator TCP cleanup cancellation defect EH-001 fixed.
+- No automatic retries, reconnection, protocol fallback, or ECU writes.
+
+**Validation:** 18 end-to-end integration tests, 8 simulator server tests, 22 simulator fault injection tests, 16 session owner tests, and 2194 full regression tests passed.
+
+**Known limitations:** Cleanup has no enforced timeout. Complete background task leak freedom has not been formally established. Capability discovery remains outside session ownership initialization. Physical vehicle and ELM327 hardware validation remain pending.
