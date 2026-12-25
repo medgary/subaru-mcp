@@ -557,3 +557,15 @@ Validation: 929 passing tests, Ruff and Mypy clean.
   - Fixed Rate and Skip Missed Periods compatibility
   - Dynamic polling configuration compatibility
   - Long-running virtual overload testing
+
+- Priority Polling Scheduler
+  - Immutable polling schedule model
+  - Capability-aware parameter selection
+  - Deterministic priority scheduling
+  - Fixed Rate and Skip Missed Periods
+  - Dynamic polling configuration
+  - Priority + Aging overload management
+  - Starvation prevention under simulated overload
+  - SSM2 and OBD-II integration acceptance
+  - Telemetry mapping integration
+  - Collector readiness architecture
