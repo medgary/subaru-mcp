@@ -610,3 +610,21 @@ Sprint 05.4.2 completed:
 - [ ] 05.6.6 Runtime Polling Configuration
 - [ ] 05.6.7 Telemetry Record Publication
 - [ ] 05.6.8 Integration & Final QA
+
+#### 05.6.4 — Async Telemetry Collection Loop
+
+- [x] Collection loop specification.
+- [x] CollectionWaiter abstraction.
+- [x] AsyncioCollectionWaiter implementation.
+- [x] TelemetryCollectionLoop implementation.
+- [x] Scheduler and executor integration.
+- [x] Deadline and sequence management.
+- [x] Graceful stop and interruptible waiting.
+- [x] Cancellation propagation.
+- [x] Callback backpressure.
+- [x] TDD RED / GREEN / REFACTOR.
+- [x] Extended QA.
+- [x] Full regression: 2015 passed.
+- [x] Ruff / Mypy / dependency checks.
+
+Status: COMPLETED

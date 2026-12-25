@@ -606,3 +606,26 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - No automatic retries or protocol switching.
 - Independent client resource ownership.
 - 47 dedicated diagnostic executor tests.
+
+
+### Async Telemetry Collection Loop
+
+- Sequential asynchronous diagnostic polling.
+- Priority-based scheduling with aging support.
+- Monotonic deadline management without catch-up bursts.
+- Deterministic sequence numbering.
+- Interruptible waiting and graceful stop.
+- Cancellation and exception propagation.
+- Async callback delivery with backpressure.
+- One-shot collection loop execution.
+- Deterministic testing with injectable clock and waiter.
+
+### Current Development Status
+
+- Sprint 05.6.4: Completed.
+- Sprint 05.6.5: Error Handling & Cancellation — Next.
+- Full regression: 2015 tests passed.
+- Ruff: All checks passed.
+- Mypy: 55 source files, no issues.
+- Runtime dependencies: 0.
+- Hardware validation: Pending.

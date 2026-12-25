@@ -39,6 +39,14 @@ class DiagnosticReadingExecutor:
         self._clock = clock
         self._client = client
 
+    @property
+    def config(self) -> SessionConfig:
+        return self._config
+
+    @property
+    def clock(self) -> Clock:
+        return self._clock
+
     async def execute(self, task: PollingTask, *, sequence: int) -> TelemetrySample:
         if not isinstance(task, PollingTask):
             raise ValueError("Invalid polling task")  # noqa: TRY004

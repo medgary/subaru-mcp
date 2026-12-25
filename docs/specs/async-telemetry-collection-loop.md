@@ -1,0 +1,9 @@
+# Async telemetry collection loop
+
+One-shot, single-event-loop coordinator. Constructor validates config, structural clock and waiter, executor type, equal executor configuration and identical clock instance, and immutable schedule (existing scheduler validation plus session protocol). No clock reads or I/O at construction. Expose read-only executor config and clock properties in GREEN. Empty schedule is valid.
+
+`run(on_sample)` accepts an async callback; noncallable input raises ValueError before consuming the run. Repeated or concurrent run raises RuntimeError. Stop is sticky and idempotent, including before run. No client initialization or closing. No background tasks owned by the loop.
+
+Check stop, select using select_next_fair and config aging policy, execute one task with current sequence, advance its deadline using sample.monotonic_ns, replace only that task in the tuple, increment sequence, await callback. Callback failure propagates after commit; executor failure propagates before commit. No retry. Cancellation propagates. Graceful stop completes active read and delivery. Yield to event loop between successful iterations even if dependencies complete synchronously. No lifecycle transitions yet.
+
+When no task is due, use next_wakeup_ns and await waiter. Waiter accepts None or nonnegative exact integer absolute deadline, structural clock and asyncio.Event. Set event or elapsed deadline returns immediately; None waits indefinitely; future deadline waits for event or timeout. Never clear event. Cancellation propagates. Production waiter uses asyncio and monotonic clock; deterministic tests inject waiter that advances ManualClock. All participants must share a clock domain. No busy loop for empty schedule. Dynamic configuration, failure records and resource cleanup deferred.
