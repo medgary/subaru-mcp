@@ -4,14 +4,17 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from subaru_mcp.collector.executor import DiagnosticReadingExecutor
+from subaru_mcp.collector.failure import can_continue
 from subaru_mcp.collector.model import SessionConfig
 from subaru_mcp.collector.waiter import AsyncioCollectionWaiter, CollectionWaiter
+from subaru_mcp.registry.model import Protocol
 from subaru_mcp.scheduler.deadline import advance_deadline, next_wakeup_ns
 from subaru_mcp.scheduler.model import PollingTask
 from subaru_mcp.scheduler.overload import select_next_fair
 from subaru_mcp.scheduler.selection import select_next
 from subaru_mcp.telemetry.clock import Clock
 from subaru_mcp.telemetry.model import TelemetrySample
+from subaru_mcp.telemetry.quality import FailureKind, TelemetryFailure, TelemetryRecord
 
 
 class TelemetryCollectionLoop:
@@ -57,6 +60,64 @@ class TelemetryCollectionLoop:
             raise RuntimeError("Collection loop is one-shot")
         if not callable(on_sample):
             raise ValueError("Invalid sample callback")  # noqa: TRY004
+
+        async def step(task: PollingTask) -> None:
+            sample = await self._executor.execute(task, sequence=self._next_sequence)
+            self._commit_record(task, sample)
+            await on_sample(sample)
+
+        await self._run_loop(step)
+
+    async def run_records(
+        self,
+        on_record: Callable[[TelemetryRecord], Awaitable[None]],
+        *,
+        session_valid: Callable[[], bool] | None = None,
+    ) -> None:
+        if self._started:
+            raise RuntimeError("Collection loop is one-shot")
+        if not callable(on_record):
+            raise ValueError("Invalid record callback")  # noqa: TRY004
+        if session_valid is not None and not callable(session_valid):
+            raise ValueError("Invalid session validity provider")
+
+        async def step(task: PollingTask) -> None:
+            outcome = await self._executor.execute_record(
+                task, sequence=self._next_sequence
+            )
+            record = outcome.record
+            self._commit_record(task, record)
+            try:
+                await on_record(record)
+                if isinstance(record, TelemetryFailure):
+                    valid = False
+                    if (
+                        record.kind is FailureKind.NO_DATA
+                        and self._config.protocol is Protocol.OBD
+                        and session_valid is not None
+                    ):
+                        valid = session_valid()
+                    if can_continue(
+                        record.kind, protocol=self._config.protocol, session_valid=valid
+                    ):
+                        return
+            except Exception as secondary:
+                if outcome.error is not None:
+                    if secondary is outcome.error:
+                        raise
+                    raise outcome.error from secondary
+                raise
+            if outcome.error is not None:
+                raise outcome.error
+
+        await self._run_loop(step)
+
+    def _commit_record(self, task: PollingTask, record: TelemetryRecord) -> None:
+        updated = advance_deadline(task, completed_ns=record.monotonic_ns)
+        self._tasks = tuple(updated if item is task else item for item in self._tasks)
+        self._next_sequence += 1
+
+    async def _run_loop(self, step: Callable[[PollingTask], Awaitable[None]]) -> None:
         self._started = True
         while not self._wake_event.is_set():
             now_ns = self._clock.monotonic_ns()
@@ -70,15 +131,7 @@ class TelemetryCollectionLoop:
                     wake_event=self._wake_event,
                 )
             else:
-                sample = await self._executor.execute(
-                    task, sequence=self._next_sequence
-                )
-                updated = advance_deadline(task, completed_ns=sample.monotonic_ns)
-                self._tasks = tuple(
-                    updated if item is task else item for item in self._tasks
-                )
-                self._next_sequence += 1
-                await on_sample(sample)
+                await step(task)
             await asyncio.sleep(0)
 
     def request_stop(self) -> None:

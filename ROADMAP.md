@@ -664,3 +664,17 @@ Status: COMPLETED
 - [ ] 05.6.5.3 Failure-Aware Collection Loop
 - [ ] 05.6.5.4 Session Ownership & Cancellation
 - [ ] 05.6.5.5 Integration & Final QA
+
+#### 05.6.5 Error Handling & Cancellation
+
+- [x] 05.6.5.1 Failure Classification & Policy
+- [x] 05.6.5.2 Failure-Aware Diagnostic Execution
+- [x] 05.6.5.3 Failure-Aware Collection Loop
+  - [x] SDD specification
+  - [x] TDD RED
+  - [x] TDD GREEN
+  - [x] REFACTOR & Extended QA
+  - [x] Backward Compatibility
+  - [x] Final QA — 2160 tests passed
+- [ ] 05.6.5.4 Session Ownership & Cancellation
+- [ ] 05.6.5.5 Integration & Final QA

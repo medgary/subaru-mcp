@@ -667,3 +667,19 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - No automatic retries, reconnection, protocol fallback, or ECU writes.
 
 **Validation:** 49 targeted tests, 47 backward compatibility tests, and 2138 full regression tests passed.
+
+### Failure-Aware Collection Loop
+
+- Failure-aware telemetry collection through `TelemetryCollectionLoop.run_records()`.
+- Unified publication of successful and failed telemetry records.
+- Shared sequence and deadline management.
+- Integration with diagnostic failure classification and continuation policy.
+- Explicit session validity provider for recoverable OBD-II NO DATA responses.
+- Fatal failure publication before collection termination.
+- Primary exception preservation during secondary failures.
+- Active request and publication cancellation handling.
+- Graceful stop and shared one-shot execution state.
+- Shared scheduling logic with backward-compatible `run()`.
+- No automatic retries, reconnection, protocol fallback, or ECU writes.
+
+**Validation:** 22 targeted tests, 32 backward compatibility tests, and 2160 full regression tests passed.
