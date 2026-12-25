@@ -538,3 +538,12 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Missed-period skipping without catch-up requests.
 - Drift-free integer nanosecond scheduling.
 - Next wakeup calculation with strict schedule validation.
+
+- Dynamic Polling Configuration
+  - Immutable polling overrides
+  - Dynamic parameter enable/disable
+  - Runtime frequency and priority adjustment
+  - Atomic configuration updates
+  - Capability and protocol validation
+  - Deadline preservation and recalculation
+  - Immutable catalog and schedule snapshots
