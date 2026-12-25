@@ -1,13 +1,21 @@
 """Execute a single read-only diagnostic polling task."""
 
+from subaru_mcp.collector.failure import classify_failure
 from subaru_mcp.collector.model import SessionConfig
+from subaru_mcp.collector.outcome import DiagnosticOutcome
 from subaru_mcp.obd.client import ObdClient, ObdReading
 from subaru_mcp.registry.capability import CapabilityStatus
-from subaru_mcp.registry.model import Protocol
+from subaru_mcp.registry.mapping import RomRaiderMappingError
+from subaru_mcp.registry.model import ParameterDefinition, Protocol
 from subaru_mcp.scheduler.model import PollingTask
 from subaru_mcp.ssm.client import SsmClient, SsmReading
-from subaru_mcp.telemetry.clock import Clock, finish_request, start_request
-from subaru_mcp.telemetry.mapper import map_reading
+from subaru_mcp.telemetry.clock import (
+    Clock,
+    RequestTiming,
+    finish_request,
+    start_request,
+)
+from subaru_mcp.telemetry.mapper import map_failure, map_reading
 from subaru_mcp.telemetry.model import TelemetrySample
 
 
@@ -47,7 +55,7 @@ class DiagnosticReadingExecutor:
     def clock(self) -> Clock:
         return self._clock
 
-    async def execute(self, task: PollingTask, *, sequence: int) -> TelemetrySample:
+    def _validate(self, task: PollingTask, sequence: int) -> ParameterDefinition:
         if not isinstance(task, PollingTask):
             raise ValueError("Invalid polling task")  # noqa: TRY004
         if type(sequence) is not int or sequence < 0:
@@ -59,12 +67,17 @@ class DiagnosticReadingExecutor:
             raise ValueError("Task protocol does not match session")
         if definition.protocol is Protocol.SSM and definition.byte_length != 1:
             raise ValueError("Multibyte SSM polling is not supported")
-        started_ns = start_request(self._clock)
-        reading: ObdReading | SsmReading
+        return definition
+
+    async def _read(self, address: int) -> ObdReading | SsmReading:
         if isinstance(self._client, ObdClient):
-            reading = await self._client.read(definition.address)
-        else:
-            reading = await self._client.read_address(definition.address)
+            return await self._client.read(address)
+        return await self._client.read_address(address)
+
+    async def execute(self, task: PollingTask, *, sequence: int) -> TelemetrySample:
+        definition = self._validate(task, sequence)
+        started_ns = start_request(self._clock)
+        reading = await self._read(definition.address)
         timing = finish_request(self._clock, started_ns)
         return map_reading(
             definition,
@@ -73,3 +86,53 @@ class DiagnosticReadingExecutor:
             session_id=self._config.session_id,
             sequence=sequence,
         )
+
+    async def execute_record(
+        self, task: PollingTask, *, sequence: int
+    ) -> DiagnosticOutcome:
+        definition = self._validate(task, sequence)
+        started_ns = start_request(self._clock)
+        try:
+            reading = await self._read(definition.address)
+        except Exception as error:  # noqa: BLE001
+            try:
+                timing = finish_request(self._clock, started_ns)
+            except Exception as secondary:
+                raise error from secondary
+            return self._failure(definition, timing, sequence, error)
+        timing = finish_request(self._clock, started_ns)
+        try:
+            sample = map_reading(
+                definition,
+                reading,
+                timing,
+                session_id=self._config.session_id,
+                sequence=sequence,
+            )
+        except RomRaiderMappingError as error:
+            return self._failure(definition, timing, sequence, error, raw=reading.raw)
+        return DiagnosticOutcome(sample)
+
+    def _failure(
+        self,
+        definition: ParameterDefinition,
+        timing: RequestTiming,
+        sequence: int,
+        error: Exception,
+        *,
+        raw: bytes | tuple[str, ...] | None = None,
+    ) -> DiagnosticOutcome:
+        try:
+            reason = str(error)
+            record = map_failure(
+                definition,
+                timing,
+                session_id=self._config.session_id,
+                sequence=sequence,
+                kind=classify_failure(error),
+                reason=reason if reason.strip() else type(error).__name__,
+                raw=raw,
+            )
+            return DiagnosticOutcome(record, error)
+        except Exception as secondary:
+            raise error from secondary

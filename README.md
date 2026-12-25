@@ -652,3 +652,18 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Mypy: 56 source files, no issues.
 - Runtime dependencies: 0.
 - Hardware validation: Pending.
+
+
+### Failure-Aware Diagnostic Execution
+
+- Immutable diagnostic outcomes containing telemetry records and original exceptions.
+- Failure-aware execution through `DiagnosticReadingExecutor.execute_record()`.
+- Diagnostic exception classification and failure record generation.
+- Monotonic request latency and UTC completion timestamps for successful and failed requests.
+- Preservation of available raw diagnostic evidence.
+- Primary exception preservation during secondary failures.
+- Cancellation propagation without synthetic telemetry records.
+- Backward compatibility with `DiagnosticReadingExecutor.execute()`.
+- No automatic retries, reconnection, protocol fallback, or ECU writes.
+
+**Validation:** 49 targeted tests, 47 backward compatibility tests, and 2138 full regression tests passed.
