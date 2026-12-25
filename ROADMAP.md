@@ -523,3 +523,10 @@ Sprint 05.4.2 completed:
   - [x] REFACTOR
   - [x] Extended QA
   - [x] Full regression — 1628 passed
+
+- [x] 05.5.1 Polling Schedule Model & SDD
+- [x] 05.5.2 Priority Scheduling Algorithm
+- [x] 05.5.3 Deadline & Frequency Management
+- [ ] 05.5.4 Dynamic Polling Configuration
+- [ ] 05.5.5 Overload & Starvation Prevention
+- [ ] 05.5.6 Integration & Final QA

@@ -531,3 +531,10 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - O(n) selection complexity.
 - Independent SSM2 and OBD-II schedules.
 - 43 dedicated unit and extended QA tests.
+
+
+- Deterministic deadline and frequency management.
+- Fixed-rate polling with phase preservation.
+- Missed-period skipping without catch-up requests.
+- Drift-free integer nanosecond scheduling.
+- Next wakeup calculation with strict schedule validation.
