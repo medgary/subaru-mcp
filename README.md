@@ -579,3 +579,15 @@ Validation: 929 passing tests, Ruff and Mypy clean.
   - UTC timestamp validation
   - Failure reason representation
   - Independent default aging policies
+
+### Diagnostic Session Lifecycle
+
+- Deterministic diagnostic session state machine.
+- Six lifecycle states and eight allowed transitions.
+- Immutable session snapshots and historical state isolation.
+- Strict transition and dependency validation.
+- UTC lifecycle timestamp management.
+- Atomic state transitions on clock and validation failures.
+- Terminal state protection.
+- ManualClock integration.
+- 66 dedicated lifecycle tests.
