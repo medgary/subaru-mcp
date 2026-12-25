@@ -591,3 +591,18 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Terminal state protection.
 - ManualClock integration.
 - 66 dedicated lifecycle tests.
+
+### Diagnostic Reading Execution
+
+- Unified diagnostic reading executor for OBD-II and SSM2.
+- Strict session, protocol, task and sequence validation.
+- Single diagnostic read per execution.
+- Monotonic request latency measurement.
+- UTC completion timestamps.
+- Integration with existing telemetry mapping.
+- Support for all four approved SSM conversions.
+- Raw diagnostic data and metadata preservation.
+- Exception and asynchronous cancellation propagation.
+- No automatic retries or protocol switching.
+- Independent client resource ownership.
+- 47 dedicated diagnostic executor tests.
