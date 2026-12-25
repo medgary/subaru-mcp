@@ -515,3 +515,11 @@ Sprint 05.4.2 completed:
   - [ ] 05.5.4 Dynamic Polling Configuration
   - [ ] 05.5.5 Overload & Starvation Prevention
   - [ ] 05.5.6 Integration & Final QA
+
+- [x] 05.5.2 Priority Scheduling Algorithm
+  - [x] SDD specification
+  - [x] TDD RED
+  - [x] TDD GREEN
+  - [x] REFACTOR
+  - [x] Extended QA
+  - [x] Full regression — 1628 passed

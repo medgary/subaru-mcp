@@ -519,3 +519,15 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Nanosecond-based monotonic scheduling.
 - Strict polling configuration validation.
 - 1585 automated tests passing.
+
+### Priority Scheduling Algorithm
+
+- Deterministic priority-based polling task selection.
+- Strict CRITICAL, HIGH, NORMAL and LOW priority ordering.
+- Earliest-due selection within the same priority.
+- Stable tie-breaking using original schedule order.
+- Complete schedule validation.
+- Immutable, side-effect-free selection.
+- O(n) selection complexity.
+- Independent SSM2 and OBD-II schedules.
+- 43 dedicated unit and extended QA tests.
