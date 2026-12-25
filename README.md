@@ -569,3 +569,13 @@ Validation: 929 passing tests, Ruff and Mypy clean.
   - SSM2 and OBD-II integration acceptance
   - Telemetry mapping integration
   - Collector readiness architecture
+
+- Telemetry Collector (in progress)
+  - Collector architecture and session model
+  - Immutable SessionConfig
+  - Immutable SessionSnapshot
+  - Session lifecycle state definitions
+  - Session metadata validation
+  - UTC timestamp validation
+  - Failure reason representation
+  - Independent default aging policies

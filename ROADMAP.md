@@ -562,3 +562,20 @@ Sprint 05.4.2 completed:
     - [x] Final QA
 
 - [ ] 05.6 Telemetry Collector & Session Management
+
+
+- [ ] 05.6 Telemetry Collector & Session Management
+  - [x] 05.6.1 Collector Architecture & Session Model
+    - [x] SDD
+    - [x] TDD RED
+    - [x] TDD GREEN
+    - [x] REFACTOR
+    - [x] Extended QA
+    - [x] Final QA
+  - [ ] 05.6.2 Diagnostic Session Lifecycle
+  - [ ] 05.6.3 Diagnostic Reading Execution
+  - [ ] 05.6.4 Async Telemetry Collection Loop
+  - [ ] 05.6.5 Error Handling & Cancellation
+  - [ ] 05.6.6 Runtime Polling Configuration
+  - [ ] 05.6.7 Telemetry Record Publication
+  - [ ] 05.6.8 Integration & Final QA
