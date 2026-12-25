@@ -538,3 +538,11 @@ Sprint 05.4.2 completed:
   - [x] TDD GREEN
   - [x] REFACTOR
   - [x] Final QA
+
+- [x] 05.5.5 Overload & Starvation Prevention
+  - [x] SDD
+  - [x] TDD RED
+  - [x] SDD Amendment
+  - [x] TDD GREEN
+  - [x] REFACTOR
+  - [x] Final QA

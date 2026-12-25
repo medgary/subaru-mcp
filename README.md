@@ -547,3 +547,13 @@ Validation: 929 passing tests, Ruff and Mypy clean.
   - Capability and protocol validation
   - Deadline preservation and recalculation
   - Immutable catalog and schedule snapshots
+
+- Overload & Starvation Prevention
+  - Priority + Aging scheduling
+  - Immutable and configurable aging policy
+  - Deterministic fair task selection
+  - Starvation prevention under sustained overload
+  - Strict Priority fallback
+  - Fixed Rate and Skip Missed Periods compatibility
+  - Dynamic polling configuration compatibility
+  - Long-running virtual overload testing
