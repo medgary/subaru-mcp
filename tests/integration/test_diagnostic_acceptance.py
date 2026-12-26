@@ -1,6 +1,7 @@
 """Cross-layer acceptance against the synthetic P0304 timeline."""
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.elm.protocol import detect_protocol
@@ -60,7 +61,11 @@ async def test_full_timeline(protocol: str) -> None:
             assert (await obd.read(5)).value == c
             assert (await obd.read(4)).value == pytest.approx(l, abs=0.2)
         scenario.reset()
-        client = SsmClient(create_ssm_transport(driver, await detect_protocol(driver)))
+        client = SsmClient(
+            create_ssm_transport(
+                driver, await detect_protocol(driver), policy=simulator_policy()
+            )
+        )
         try:
             identity = await client.initialize()
             assert identity.ssm_id == b"SIM"

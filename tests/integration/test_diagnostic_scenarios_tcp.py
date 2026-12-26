@@ -1,4 +1,5 @@
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.elm.protocol import detect_protocol
@@ -26,7 +27,11 @@ async def test_scenario_tcp(protocol: str) -> None:
         assert (await obd.read(12)).value == 3200
         assert (await obd.read(5)).value == 92
         assert (await obd.read(4)).value == pytest.approx(75, abs=0.2)
-        client = SsmClient(create_ssm_transport(driver, await detect_protocol(driver)))
+        client = SsmClient(
+            create_ssm_transport(
+                driver, await detect_protocol(driver), policy=simulator_policy()
+            )
+        )
         try:
             identity = await client.initialize()
             assert identity.rom_id == b"VIRT1"
@@ -51,7 +56,11 @@ async def test_unsupported_tcp(protocol: str) -> None:
     try:
         await wire.connect()
         driver = ElmDriver(wire)
-        client = SsmClient(create_ssm_transport(driver, await detect_protocol(driver)))
+        client = SsmClient(
+            create_ssm_transport(
+                driver, await detect_protocol(driver), policy=simulator_policy()
+            )
+        )
         try:
             await client.initialize()
             assert not client.supports(byte_index=55, bit=4)

@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from ssm_policy_fixtures_tcp import scripted_policy
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.ssm.kline import SsmKlineTransport
@@ -13,7 +14,7 @@ async def test_kline_tcp_fragmented_exchange() -> None:
     commands: list[bytes] = []
     finished = asyncio.Event()
     replies = [b"OK\r>"] * 5 + [
-        b"80 F0 10 09 FF 31 32 33 41 42 43 44 45 6D\r>",
+        b"80 F0 10 0A FF 31 32 33 41 42 43 44 45 01 6F\r>",
         b"80F01002E8036D\r>",
     ]
 
@@ -39,9 +40,11 @@ async def test_kline_tcp_fragmented_exchange() -> None:
     async with server:
         transport = TcpTransport("127.0.0.1", server.sockets[0].getsockname()[1])
         await transport.connect()
-        kline = SsmKlineTransport(SsmElmSession(ElmDriver(transport)))
+        kline = SsmKlineTransport(
+            SsmElmSession(ElmDriver(transport), policy=scripted_policy())
+        )
         try:
-            assert await kline.initialize() == bytes.fromhex("FF3132334142434445")
+            assert await kline.initialize() == bytes.fromhex("FF313233414243444501")
             assert await kline.read_address(0xD9) == b"\xe8\x03"
             assert commands == [
                 b"ATSP3\r",

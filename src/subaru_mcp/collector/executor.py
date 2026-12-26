@@ -3,6 +3,7 @@
 from subaru_mcp.collector.failure import classify_failure
 from subaru_mcp.collector.model import SessionConfig
 from subaru_mcp.collector.outcome import DiagnosticOutcome
+from subaru_mcp.elm.driver import ElmCommandRejected
 from subaru_mcp.obd.client import ObdClient, ObdReading
 from subaru_mcp.registry.capability import CapabilityStatus
 from subaru_mcp.registry.mapping import RomRaiderMappingError
@@ -55,6 +56,13 @@ class DiagnosticReadingExecutor:
     def clock(self) -> Clock:
         return self._clock
 
+    def validate_profile(self, tasks: tuple[PollingTask, ...]) -> None:
+        if isinstance(self._client, SsmClient):
+            for task in tasks:
+                self._client.require_definition(
+                    task.parameter.definition, for_read=False
+                )
+
     def _validate(self, task: PollingTask, sequence: int) -> ParameterDefinition:
         if not isinstance(task, PollingTask):
             raise ValueError("Invalid polling task")  # noqa: TRY004
@@ -67,6 +75,8 @@ class DiagnosticReadingExecutor:
             raise ValueError("Task protocol does not match session")
         if definition.protocol is Protocol.SSM and definition.byte_length != 1:
             raise ValueError("Multibyte SSM polling is not supported")
+        if isinstance(self._client, SsmClient):
+            self._client.require_definition(definition)
         return definition
 
     async def _read(self, address: int) -> ObdReading | SsmReading:
@@ -94,6 +104,9 @@ class DiagnosticReadingExecutor:
         started_ns = start_request(self._clock)
         try:
             reading = await self._read(definition.address)
+        except ElmCommandRejected:
+            # Local policy refused the exchange before a diagnostic request.
+            raise
         except Exception as error:  # noqa: BLE001
             try:
                 timing = finish_request(self._clock, started_ns)

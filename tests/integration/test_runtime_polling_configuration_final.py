@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 from test_runtime_polling_configuration_tcp import registry
 
 from subaru_mcp.collector.executor import DiagnosticReadingExecutor
@@ -139,7 +140,11 @@ async def session(
             clients = {"obd_client": obd}
             ids, values, commands = ("rpm", "coolant"), (3500, 93), ("010C", "0105")
         else:
-            ssm = SsmClient(create_ssm_transport(driver, {"code": code}))
+            ssm = SsmClient(
+                create_ssm_transport(
+                    driver, {"code": code}, policy=simulator_policy(registry(protocol))
+                )
+            )
             catalog = resolve_registry(
                 registry(protocol), ssm_identity=await ssm.initialize()
             )

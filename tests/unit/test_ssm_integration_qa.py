@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from ssm_policy_fixtures import scripted_policy
 
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError, ElmResponseError
 from subaru_mcp.elm.protocol import detect_protocol
@@ -39,9 +40,9 @@ def frame(body: bytes) -> bytes:
 
 
 def replies(code: str) -> tuple[bytes, list[bytes]]:
-    identity = bytes.fromhex(("EA" if code == "6" else "FF") + "3132334142434445")
+    identity = bytes.fromhex(("EA" if code == "6" else "FF") + "313233414243444501")
     if code == "6":
-        return identity, [b"009\r0: EA3132334142\r1: 434445\r>", b"E803\r>"]
+        return identity, [b"00A\r0: EA3132334142\r1: 43444501\r>", b"E803\r>"]
     return identity, [frame(identity), frame(b"\xe8\x03")]
 
 
@@ -56,7 +57,7 @@ async def test_detector_factory_lifecycle(code: str) -> None:
     )
     driver = ElmDriver(wire)
     detected = await detect_protocol(driver)
-    transport = create_ssm_transport(driver, detected)
+    transport = create_ssm_transport(driver, detected, policy=scripted_policy())
     assert len(wire.writes) == 4
     with pytest.raises(ElmProtocolError):
         await transport.read_address(0xD9)

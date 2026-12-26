@@ -61,6 +61,7 @@ class TelemetryCollectionLoop:
         else:
             # The pure helper also validates the schedule and session protocol.
             reconfigure_schedule(tasks, catalog, (), protocol=config.protocol, now_ns=0)
+        executor.validate_profile(tasks)
         self._config = config
         self._clock = clock
         self._executor = executor
@@ -147,13 +148,14 @@ class TelemetryCollectionLoop:
         if self._pending is not None:
             raise RuntimeError("A polling configuration request is already pending")
         # Validate synchronously without publishing or reading the clock.
-        reconfigure_schedule(
+        candidate = reconfigure_schedule(
             self._tasks,
             self._catalog,
             overrides,
             protocol=self._config.protocol,
             now_ns=0,
         )
+        self._executor.validate_profile(candidate)
         self._pending = overrides
         self._wake_event.set()
 

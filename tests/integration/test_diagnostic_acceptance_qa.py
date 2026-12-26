@@ -3,6 +3,7 @@
 from contextlib import asynccontextmanager
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 
 from subaru_mcp.elm.driver import ElmCommandRejected, ElmDriver, ElmProtocolError
 from subaru_mcp.elm.protocol import detect_protocol
@@ -40,7 +41,11 @@ async def running(name, protocol, faults=None):
 async def test_capability_gated_collection(protocol):
     async with running("unsupported_parameter", protocol) as (server, wire):
         driver = ElmDriver(wire)
-        client = SsmClient(create_ssm_transport(driver, await detect_protocol(driver)))
+        client = SsmClient(
+            create_ssm_transport(
+                driver, await detect_protocol(driver), policy=simulator_policy()
+            )
+        )
         try:
             await client.initialize()
             before = server.commands
@@ -70,7 +75,11 @@ async def test_ownership_and_read_only_boundary(protocol):
         with pytest.raises(ElmCommandRejected):
             await driver.obd_command("04")
         assert server.commands == ()
-        client = SsmClient(create_ssm_transport(driver, await detect_protocol(driver)))
+        client = SsmClient(
+            create_ssm_transport(
+                driver, await detect_protocol(driver), policy=simulator_policy()
+            )
+        )
         try:
             await client.initialize()
             before = server.commands
@@ -95,7 +104,11 @@ async def test_disconnect_requires_new_session(protocol):
     faults = FaultInjectionEngine((ScheduledFault(11, Fault(FaultKind.DISCONNECT)),))
     async with running("healthy", protocol, faults) as (server, wire):
         driver = ElmDriver(wire)
-        client = SsmClient(create_ssm_transport(driver, await detect_protocol(driver)))
+        client = SsmClient(
+            create_ssm_transport(
+                driver, await detect_protocol(driver), policy=simulator_policy()
+            )
+        )
         try:
             await client.initialize()
             with pytest.raises(TransportDisconnected):
@@ -110,7 +123,9 @@ async def test_disconnect_requires_new_session(protocol):
         await wire.connect()
         fresh = ElmDriver(wire)
         replacement = SsmClient(
-            create_ssm_transport(fresh, await detect_protocol(fresh))
+            create_ssm_transport(
+                fresh, await detect_protocol(fresh), policy=simulator_policy()
+            )
         )
         try:
             await replacement.initialize()

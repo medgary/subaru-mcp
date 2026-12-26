@@ -1,6 +1,7 @@
 """Capability discovery across independent read-only TCP sessions."""
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.obd.client import ObdClient
@@ -82,7 +83,11 @@ async def test_mixed_catalog(code, name):
     server = SimulatorServer(scenario.adapter)
     await server.start()
     wire = TcpTransport("127.0.0.1", server.port)
-    client = SsmClient(create_ssm_transport(ElmDriver(wire), {"code": code}))
+    client = SsmClient(
+        create_ssm_transport(
+            ElmDriver(wire), {"code": code}, policy=simulator_policy(definitions)
+        )
+    )
     try:
         await wire.connect()
         identity = await client.initialize()

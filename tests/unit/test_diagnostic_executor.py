@@ -47,6 +47,8 @@ def task_for(protocol, length=1):
 def setup(protocol):
     clock = Mock(wraps=ManualClock(utc_start=NOW, monotonic_start_ns=1000))
     client = Mock(spec=ObdClient if protocol is Protocol.OBD else SsmClient)
+    if protocol is Protocol.SSM:
+        client.require_definition = Mock(name="require_definition")
     read = client.read if protocol is Protocol.OBD else client.read_address
     executor = DiagnosticReadingExecutor(
         SessionConfig("session", protocol),

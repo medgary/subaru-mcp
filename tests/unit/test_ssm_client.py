@@ -1,12 +1,16 @@
 import asyncio
 
 import pytest
+from ssm_policy_fixtures import scripted_policy
 
+from subaru_mcp.registry.model import Capability
 from subaru_mcp.ssm.client import SsmClient, SsmClientError, SsmReading
 from subaru_mcp.ssm.codec import SsmCodecError
 
 
 class FakeTransport:
+    read_policy = scripted_policy((0, 1, 2, 3, 0xD9, 0xFFFFFF), Capability(55, 4))
+
     def __init__(self, opcode=0xEA):
         self.body = bytes([opcode]) + b"123ABCDE" + bytes(47) + b"\x90"
         self.calls = []

@@ -1,5 +1,17 @@
 # SSM2 Client (Sprint 04.5)
 
+## Sprint 06.1 — SSM2-01
+
+The trusted composition root supplies `SsmReadPolicy(registry, ssm_id, rom_id)` as the keyword argument `policy` to `create_ssm_transport` or `SsmElmSession`. The IDs are exact byte strings of lengths 3 and 5. Select the registry and expected IDs before opening the session. A missing policy or identity mismatch grants no reads. Identification and capability discovery remain available.
+
+After initialization, only unique single-byte SSM addresses with confirmed capability bits are eligible. The collector checks the parameter definition when admitting a profile and before execution. Only priority and target frequency may vary. The client checks the entire batch before its first read. Invalid input and denied addresses leave the wire idle.
+
+The ELM driver derives exact CAN or K-Line frames from the eligible addresses. Under its exchange lock it verifies owner, stream, TCP generation and the frame for the requested address. Initialization accepts only the transport's fixed identification command. Closing or retiring the session invalidates grants. A local command refusal before transmission produces no telemetry record. After a fatal exchange the terminal callback can still validate a pending profile against the saved definitions. The collector discards that batch on exit.
+
+The [loopback tests](../../tests/integration/test_ssm_read_permissions.py) use synthetic ECU identities. A reconnect requires fresh initialization and a new session. [Acceptance status](../../ROADMAP.md#ssm2-01-independent-address-validation).
+
+## Original Sprint 04.5 contract
+
 Baseline: 388 tests, commit 73d75b3. Read-only; no new dependencies.
 
 - CLIENT-001–005: use SsmTransport exclusively; decode EA or FF identity with the existing codec; cache immutable EcuIdentity until close.

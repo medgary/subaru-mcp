@@ -2,12 +2,15 @@ import asyncio
 from dataclasses import FrozenInstanceError
 
 import pytest
+from ssm_policy_fixtures import scripted_policy
 
 from subaru_mcp.ssm.client import SsmClient, SsmClientError
 from subaru_mcp.ssm.codec import SsmCodecError
 
 
 class Wire:
+    read_policy = scripted_policy((*range(85), 100, 101, 0xFFFFFF))
+
     def __init__(self):
         self.body = b"\xea123ABCDE\x81"
         self.calls = []

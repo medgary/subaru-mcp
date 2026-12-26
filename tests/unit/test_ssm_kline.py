@@ -1,4 +1,5 @@
 import pytest
+from ssm_policy_fixtures import scripted_policy
 
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError, ElmResponseError
 from subaru_mcp.ssm.codec import SsmCodecError
@@ -23,7 +24,7 @@ class ScriptedTransport:
 
 
 CONFIG = [b"ATSP3\r", b"ATIB48\r", b"ATH1\r", b"ATBI\r", b"ATSH8010F0\r"]
-IDENTITY = bytes.fromhex("FF3132334142434445")
+IDENTITY = bytes.fromhex("FF313233414243444501")
 
 
 def frame(body: bytes) -> bytes:
@@ -40,7 +41,9 @@ INIT = reply(IDENTITY)
 
 def make_kline(replies: list[bytes]) -> tuple[SsmKlineTransport, ScriptedTransport]:
     wire = ScriptedTransport([b"OK\r>"] * 5 + replies)
-    return SsmKlineTransport(SsmElmSession(ElmDriver(wire))), wire
+    return SsmKlineTransport(
+        SsmElmSession(ElmDriver(wire), policy=scripted_policy())
+    ), wire
 
 
 @pytest.mark.asyncio

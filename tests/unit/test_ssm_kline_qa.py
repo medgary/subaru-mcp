@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from ssm_policy_fixtures import scripted_policy
 
 from subaru_mcp.elm.driver import ElmCommandRejected, ElmDriver, ElmProtocolError
 from subaru_mcp.ssm.codec import SsmCodecError
@@ -30,12 +31,14 @@ class Wire:
         self.closed = True
 
 
-INIT = b"80F01009FF31323341424344456D\r>"
+INIT = b"80F0100AFF3132334142434445016F\r>"
 
 
 def make(replies: list[bytes], timeout: float = 2) -> tuple[SsmKlineTransport, Wire]:
     wire = Wire(replies)
-    return SsmKlineTransport(SsmElmSession(ElmDriver(wire, timeout=timeout))), wire
+    return SsmKlineTransport(
+        SsmElmSession(ElmDriver(wire, timeout=timeout), policy=scripted_policy())
+    ), wire
 
 
 @pytest.mark.asyncio

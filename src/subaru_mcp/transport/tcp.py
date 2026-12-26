@@ -23,6 +23,11 @@ class TcpTransport:
         self.timeout = timeout
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
+        self._generation = 0
+
+    @property
+    def connection_generation(self) -> int:
+        return self._generation
 
     @property
     def connected(self) -> bool:
@@ -37,6 +42,7 @@ class TcpTransport:
                 self._reader, self._writer = await asyncio.open_connection(
                     self.host, self.port
                 )
+                self._generation += 1
         except TimeoutError as exc:
             raise TransportTimeout("TCP connect timed out") from exc
         except OSError as exc:
@@ -89,6 +95,7 @@ class TcpTransport:
         self._writer = None
         if writer is None:
             return
+        self._generation += 1
         writer.close()
         try:
             async with asyncio.timeout(self.timeout):

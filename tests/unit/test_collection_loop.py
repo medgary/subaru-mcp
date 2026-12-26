@@ -27,6 +27,8 @@ def setup(protocol=Protocol.OBD):
     config = SessionConfig("session", protocol)
     clock = ManualClock(utc_start=datetime(2026, 1, 1, tzinfo=UTC))
     client = Mock(spec=ObdClient if protocol is Protocol.OBD else SsmClient)
+    if protocol is Protocol.SSM:
+        client.require_definition = Mock(name="require_definition")
     read = client.read if protocol is Protocol.OBD else client.read_address
     reading = (
         ObdReading(12, 2500.0, ("410C2710",))

@@ -153,6 +153,8 @@ def test_constructor_catalog_initial_snapshot_no_io(protocol):  # A02, A17
     config, clock, _, read, _, tasks = f
     with_clock = Mock(wraps=clock)
     client = Mock(spec=ObdClient if protocol is Protocol.OBD else SsmClient)
+    if protocol is Protocol.SSM:
+        client.require_definition = Mock(name="require_definition")
     executor = DiagnosticReadingExecutor(
         config,
         with_clock,
@@ -170,6 +172,10 @@ def test_constructor_catalog_initial_snapshot_no_io(protocol):  # A02, A17
     assert loop.schedule() is initial
     assert state.revision == 0 and state.pending is False
     assert with_clock.mock_calls == client.mock_calls == []
+    if protocol is Protocol.SSM:
+        client.require_definition.assert_called_once_with(
+            initial[0].parameter.definition, for_read=False
+        )
     with pytest.raises(FrozenInstanceError):
         state.revision = 8
 

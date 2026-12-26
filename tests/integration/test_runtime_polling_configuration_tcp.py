@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from inspect import signature
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 
 from subaru_mcp.collector.executor import DiagnosticReadingExecutor
 from subaru_mcp.collector.loop import TelemetryCollectionLoop
@@ -142,7 +143,11 @@ async def test_live_switch_between_supported_parameters(
             )
             clients = {"obd_client": obd}
         else:
-            ssm = SsmClient(create_ssm_transport(driver, {"code": code}))
+            ssm = SsmClient(
+                create_ssm_transport(
+                    driver, {"code": code}, policy=simulator_policy(registry(protocol))
+                )
+            )
             catalog = resolve_registry(
                 registry(protocol), ssm_identity=await ssm.initialize()
             )

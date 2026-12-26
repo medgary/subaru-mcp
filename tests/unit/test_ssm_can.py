@@ -1,4 +1,5 @@
 import pytest
+from ssm_policy_fixtures import scripted_policy
 
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError, ElmResponseError
 from subaru_mcp.ssm.can import SsmCanTransport
@@ -23,17 +24,21 @@ class ScriptedTransport:
 
 
 CONFIG = [b"ATSP6\r", b"ATCAF1\r", b"ATH0\r", b"ATSH7E0\r", b"ATCRA7E8\r"]
-IDENTITY = bytes.fromhex("EA3132334142434445")
-INIT = b"EA3132334142434445\r>"
+IDENTITY = bytes.fromhex("EA313233414243444501")
+INIT = b"EA313233414243444501\r>"
 
 
 def make_can(replies: list[bytes]) -> tuple[SsmCanTransport, ScriptedTransport]:
     wire = ScriptedTransport([b"OK\r>"] * 5 + replies)
-    return SsmCanTransport(SsmElmSession(ElmDriver(wire))), wire
+    return SsmCanTransport(
+        SsmElmSession(ElmDriver(wire), policy=scripted_policy())
+    ), wire
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("reply", [INIT, b"009\r0: EA 31 32 33 41 42\r1: 43 44 45\r>"])
+@pytest.mark.parametrize(
+    "reply", [INIT, b"00A\r0: EA 31 32 33 41 42\r1: 43 44 45 01\r>"]
+)
 async def test_initialize(reply: bytes) -> None:
     can, wire = make_can([reply])
     assert await can.initialize() == IDENTITY

@@ -2,8 +2,9 @@
 
 import asyncio
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from subaru_mcp.registry.model import ParameterDefinition
 from subaru_mcp.ssm.codec import (
     EcuIdentity,
     SsmCodecError,
@@ -32,6 +33,7 @@ class SsmClient:
         self._transport = transport
         self._lock = asyncio.Lock()
         self._identity: EcuIdentity | None = None
+        self._permitted: dict[int, ParameterDefinition] = {}
         self._closed = False
 
     def _ensure_open(self) -> None:
@@ -52,10 +54,32 @@ class SsmClient:
             try:
                 body = await self._transport.initialize()
                 self._identity = decode_init(body, is_can=body[:1] == b"\xea")
+                policy = getattr(self._transport, "read_policy", None)
+                if policy is not None:
+                    self._permitted = {
+                        item.address: item for item in policy.resolve(self._identity)
+                    }
             except (Exception, asyncio.CancelledError) as exc:
                 await preserve_cleanup(self._close, exc)
                 raise
             return self._identity
+
+    def require_definition(
+        self, definition: ParameterDefinition, *, for_read: bool = True
+    ) -> None:
+        # A terminal failure callback may still validate a pending profile.
+        # The owner discards it on exit. Only an active identity permits I/O.
+        if for_read:
+            self._require_identity()
+        trusted = self._permitted.get(definition.address)
+        if (
+            trusted is None
+            or replace(
+                trusted, priority=definition.priority, target_hz=definition.target_hz
+            )
+            != definition
+        ):
+            raise PermissionError("Parameter not authorized for this SSM session")
 
     def supports(self, byte_index: int, bit: int) -> bool:
         if type(byte_index) is not int or byte_index < 8:
@@ -83,6 +107,8 @@ class SsmClient:
                 raise SsmCodecError("Expected at least one address")
             for address in snapshot:
                 encode_read((address,))
+            if any(address not in self._permitted for address in snapshot):
+                raise PermissionError("Address not authorized for this SSM session")
             readings = []
             try:
                 for address in snapshot:

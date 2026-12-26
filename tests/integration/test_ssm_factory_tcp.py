@@ -1,6 +1,7 @@
 import asyncio
 
 import pytest
+from ssm_policy_fixtures_tcp import scripted_policy
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.elm.protocol import detect_protocol
@@ -16,13 +17,13 @@ async def test_factory_tcp(code: str) -> None:
     if code == "6":
         config = [b"ATSP6", b"ATCAF1", b"ATH0", b"ATSH7E0", b"ATCRA7E8"]
         requests = [b"AA", b"A8000000D9"]
-        data = [b"009\r0: EA3132334142\r1: 434445\r>", b"E803\r>"]
-        identity = bytes.fromhex("EA3132334142434445")
+        data = [b"00A\r0: EA3132334142\r1: 43444501\r>", b"E803\r>"]
+        identity = bytes.fromhex("EA313233414243444501")
     else:
         config = [b"ATSP3", b"ATIB48", b"ATH1", b"ATBI", b"ATSH8010F0"]
         requests = [b"01BF", b"05A8000000D9"]
-        data = [b"80F01009FF31323341424344456D\r>", b"80F01002E8036D\r>"]
-        identity = bytes.fromhex("FF3132334142434445")
+        data = [b"80F0100AFF3132334142434445016F\r>", b"80F01002E8036D\r>"]
+        identity = bytes.fromhex("FF313233414243444501")
     expected = [b"ATSP0", b"0100", b"ATDP", b"ATDPN"] + config + requests
     replies = (
         [b"OK\r>", b"410000000000\r>", b"Protocol\r>", b"A" + code.encode() + b"\r>"]
@@ -54,7 +55,9 @@ async def test_factory_tcp(code: str) -> None:
         await wire.connect()
         driver = ElmDriver(wire)
         try:
-            transport = create_ssm_transport(driver, await detect_protocol(driver))
+            transport = create_ssm_transport(
+                driver, await detect_protocol(driver), policy=scripted_policy()
+            )
             assert await transport.initialize() == identity
             assert await transport.read_address(0xD9) == b"\xe8\x03"
             await transport.close()

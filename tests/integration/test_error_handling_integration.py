@@ -4,6 +4,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 from test_capability_acceptance import registry
 
 from subaru_mcp.collector.executor import DiagnosticReadingExecutor
@@ -57,7 +58,11 @@ async def session(protocol, code="6", fault=None, valid=True):
             )
             kwargs = {"obd_client": obd}
         else:
-            client = SsmClient(create_ssm_transport(driver, {"code": code}))
+            client = SsmClient(
+                create_ssm_transport(
+                    driver, {"code": code}, policy=simulator_policy(registry())
+                )
+            )
             catalog = resolve_registry(
                 registry(), ssm_identity=await client.initialize()
             )

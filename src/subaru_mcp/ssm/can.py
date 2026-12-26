@@ -5,6 +5,7 @@ import re
 
 from subaru_mcp.elm.driver import ElmProtocolError
 from subaru_mcp.ssm.codec import SsmCodecError, decode_init, decode_read, encode_read
+from subaru_mcp.ssm.policy import SsmReadPolicy
 from subaru_mcp.ssm.transport import SsmElmSession, preserve_cleanup
 
 
@@ -45,6 +46,10 @@ class SsmCanTransport:
         self._closed = False
         self._identity: bytes | None = None
 
+    @property
+    def read_policy(self) -> SsmReadPolicy | None:
+        return self.session.read_policy
+
     def _ensure_open(self) -> None:
         if self._closed:
             raise ElmProtocolError("CAN transport is closed")
@@ -67,7 +72,7 @@ class SsmCanTransport:
                         _owner=self.session._owner
                     )
                 )
-                decode_init(body, is_can=True)
+                self.session._bind_reads(decode_init(body, is_can=True))
             except SsmCodecError as exc:
                 await preserve_cleanup(self._close, exc)
                 raise ElmProtocolError("Invalid ECU identity") from exc

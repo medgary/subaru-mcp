@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 from test_capability_acceptance import PartialElm
 from test_capability_acceptance import registry as capability_registry
 from test_capability_acceptance_qa import NegativeElm
@@ -162,7 +163,11 @@ async def diagnostic_session(
             )
             kwargs = {"obd_client": obd}
         else:
-            ssm = SsmClient(create_ssm_transport(driver, {"code": code}))
+            ssm = SsmClient(
+                create_ssm_transport(
+                    driver, {"code": code}, policy=simulator_policy(registry)
+                )
+            )
             cleanup.push_async_callback(ssm.close)
             catalog = resolve_registry(registry, ssm_identity=await ssm.initialize())
             kwargs = {"ssm_client": ssm}

@@ -29,6 +29,7 @@ from subaru_mcp.simulator.faults import (
 from subaru_mcp.simulator.server import SimulatorServer
 from subaru_mcp.ssm.client import SsmClient
 from subaru_mcp.ssm.factory import create_ssm_transport
+from subaru_mcp.ssm.policy import SsmReadPolicy
 from subaru_mcp.telemetry.clock import ManualClock, finish_request, start_request
 from subaru_mcp.telemetry.mapper import map_failure, map_reading
 from subaru_mcp.telemetry.quality import DataQuality, FailureKind, quality_of
@@ -111,7 +112,13 @@ async def test_ssm_scheduler(code, name):
     server = SimulatorServer(scenario.adapter)
     await server.start()
     wire = TcpTransport("127.0.0.1", server.port)
-    client = SsmClient(create_ssm_transport(ElmDriver(wire), {"code": code}))
+    client = SsmClient(
+        create_ssm_transport(
+            ElmDriver(wire),
+            {"code": code},
+            policy=SsmReadPolicy(definitions(), b"SIM", b"VIRT1"),
+        )
+    )
     clock = ManualClock(utc_start=STAMP)
     try:
         await wire.connect()

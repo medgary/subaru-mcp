@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 from test_capability_acceptance import registry
 
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError
@@ -35,7 +36,11 @@ async def test_ssm_telemetry(code, name):
     server = SimulatorServer(scenario.adapter)
     await server.start()
     wire = TcpTransport("127.0.0.1", server.port)
-    client = SsmClient(create_ssm_transport(ElmDriver(wire), {"code": code}))
+    client = SsmClient(
+        create_ssm_transport(
+            ElmDriver(wire), {"code": code}, policy=simulator_policy(registry())
+        )
+    )
     clock = ManualClock(utc_start=STAMP)
     records = []
     try:

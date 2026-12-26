@@ -3,6 +3,7 @@
 import hashlib
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.registry.mapping import convert_u8, map_romraider
@@ -78,7 +79,11 @@ async def test_all_imported_parameters(protocol):
     server = SimulatorServer(VirtualElm(ecu, protocol=protocol))
     await server.start()
     wire = TcpTransport("127.0.0.1", server.port)
-    client = SsmClient(create_ssm_transport(ElmDriver(wire), {"code": protocol}))
+    client = SsmClient(
+        create_ssm_transport(
+            ElmDriver(wire), {"code": protocol}, policy=simulator_policy(registry())
+        )
+    )
     try:
         await wire.connect()
         await client.initialize()
@@ -107,7 +112,11 @@ async def test_imported_roughness_scenarios(protocol, name):
     server = SimulatorServer(scenario.adapter)
     await server.start()
     wire = TcpTransport("127.0.0.1", server.port)
-    client = SsmClient(create_ssm_transport(ElmDriver(wire), {"code": protocol}))
+    client = SsmClient(
+        create_ssm_transport(
+            ElmDriver(wire), {"code": protocol}, policy=simulator_policy(registry())
+        )
+    )
     addresses = []
     try:
         await wire.connect()

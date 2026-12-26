@@ -1,6 +1,7 @@
 """Final capability acceptance: independent snapshots and negative evidence."""
 
 import pytest
+from ssm_policy_fixtures_tcp import simulator_policy
 from test_capability_acceptance import PartialElm, registry
 
 from subaru_mcp.elm.driver import ElmDriver
@@ -91,7 +92,11 @@ async def test_ssm_session_isolation(code):
         server = SimulatorServer(scenario.adapter)
         await server.start()
         wire = TcpTransport("127.0.0.1", server.port)
-        client = SsmClient(create_ssm_transport(ElmDriver(wire), {"code": code}))
+        client = SsmClient(
+            create_ssm_transport(
+                ElmDriver(wire), {"code": code}, policy=simulator_policy(definitions)
+            )
+        )
         try:
             await wire.connect()
             catalog = resolve_registry(

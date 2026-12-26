@@ -62,6 +62,9 @@ class ElmDriver:
         self._lock = asyncio.Lock()
         self._owner: object | None = None
         self._retired = False
+        self._ssm_reads: dict[int, str] = {}
+        self._ssm_stream: Transport | None = None
+        self._ssm_generation: int | None = None
 
     def _claim(self, owner: object) -> None:
         if self._owner is not None or self._retired or self._lock.locked():
@@ -70,6 +73,22 @@ class ElmDriver:
 
     def _retire(self) -> None:
         self._retired = True
+        self._ssm_reads.clear()
+        self._ssm_stream = None
+
+    def _bind_ssm_reads(
+        self, owner: object, addresses: frozenset[int], *, is_can: bool
+    ) -> None:
+        if (
+            self._retired
+            or self._owner is not owner
+            or self._ssm_stream is not self.transport
+        ):
+            raise ElmProtocolError("Inactive SSM owner")
+        # Build exact single-read frames from the resolved registry, independent
+        # of the requested address and of the codec used by the caller.
+        prefix = "A800" if is_can else "05A800"
+        self._ssm_reads = {address: f"{prefix}{address:06X}" for address in addresses}
 
     async def command(self, command: str) -> tuple[str, ...]:
         return await self._exchange(command, _ALLOWED)
@@ -92,13 +111,13 @@ class ElmDriver:
         self, *, _owner: object | None = None
     ) -> tuple[str, ...]:
         command = encode_init(True).hex().upper()
-        return await self._exchange(command, frozenset({command}), owner=_owner)
+        return await self._exchange(command, frozenset({"AA"}), owner=_owner)
 
     async def ssm_can_read(
         self, address: int, *, _owner: object | None = None
     ) -> tuple[str, ...]:
         command = encode_read([address]).hex().upper()
-        return await self._exchange(command, frozenset({command}), owner=_owner)
+        return await self._exchange(command, None, owner=_owner, read_address=address)
 
     async def ssm_kline_config_command(
         self, command: str, *, _owner: object | None = None
@@ -110,23 +129,47 @@ class ElmDriver:
     ) -> tuple[str, ...]:
         body = encode_init(False)
         command = (bytes([len(body)]) + body).hex().upper()
-        return await self._exchange(command, frozenset({command}), owner=_owner)
+        return await self._exchange(command, frozenset({"01BF"}), owner=_owner)
 
     async def ssm_kline_read(
         self, address: int, *, _owner: object | None = None
     ) -> tuple[str, ...]:
         body = encode_read([address])
         command = (bytes([len(body)]) + body).hex().upper()
-        return await self._exchange(command, frozenset({command}), owner=_owner)
+        return await self._exchange(command, None, owner=_owner, read_address=address)
 
     async def _exchange(
-        self, command: str, allowed: frozenset[str], *, owner: object | None = None
+        self,
+        command: str,
+        allowed: frozenset[str] | None,
+        *,
+        owner: object | None = None,
+        read_address: int | None = None,
     ) -> tuple[str, ...]:
-        if command not in allowed:
+        if allowed is not None and command not in allowed:
             raise ElmCommandRejected("Command is not allowed")
         async with self._lock:
+            if self._retired and read_address is not None and owner is self._owner:
+                raise ElmCommandRejected("SSM read permission has expired")
             if self._retired or self._owner is not owner:
                 raise ElmProtocolError("Driver unavailable for this exchange")
+            if allowed is None:
+                if (
+                    owner is None
+                    or read_address is None
+                    or self._ssm_reads.get(read_address) != command
+                    or self._ssm_stream is not self.transport
+                    or self._ssm_generation
+                    != getattr(self.transport, "connection_generation", None)
+                ):
+                    raise ElmCommandRejected("SSM read not authorized for this session")
+            elif owner is not None:
+                # Configuration or a new identity exchange invalidates earlier grants.
+                self._ssm_reads.clear()
+                self._ssm_stream = self.transport
+                self._ssm_generation = getattr(
+                    self.transport, "connection_generation", None
+                )
             try:
                 async with asyncio.timeout(self.timeout):
                     await self.transport.write(command.encode("ascii") + b"\r")
