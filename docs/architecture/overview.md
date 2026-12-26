@@ -18,4 +18,4 @@ TCP не знает протокол; ELM управляет ASCII-обмено�
 
 [Писатель SQLite v1](../specs/sqlite-persistence.md) выполняет одну операцию в выделенном потоке. Сборщик ждёт её результата перед следующим опросом. Параллельная отправка отклоняется. При ошибке записи сбор останавливается, а ранее подтверждённые данные остаются доступны.
 
-Предлагаемые MCP tools: get_capabilities, get_status, configure_logging, start_logging, stop_logging, query_samples, get_events, get_stats. Не реализованы. configure_logging меняет только локальный профиль с ревизией и проверкой лимитов. Replay не подключается к ECU. Схемы и численные пределы согласуются после probe.
+Предлагаемые MCP tools: get_capabilities, get_status, configure_logging, start_logging, stop_logging, query_samples, get_events, get_stats. Не реализованы. configure_logging меняет только локальный профиль с ревизией и проверкой лимитов. [Replay](../specs/replay.md) читает снимок одной сессии из SQLite v1 и не подключается к ECU. Путь к файлу выбирается локально.

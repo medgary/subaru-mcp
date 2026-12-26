@@ -88,5 +88,5 @@ Use ManualClock and event gates for deterministic concurrency; real AsyncioColle
 
 These decisions supersede the earlier FIFO/Future proposal. The verified
 contract covers runtime requests by parameter ID. Independent authorization
-of the resulting SSM2 address before transmission is tracked separately in
+of the resulting SSM2 address before transmission was implemented and accepted in
 [SSM2-01](../../ROADMAP.md#ssm2-01-independent-address-validation).

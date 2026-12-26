@@ -1,6 +1,6 @@
 # Дорожная карта
 
-**06.1 — проверка разрешений SSM2 на CAN и K-Line.** Программный Quality Gate пройден. Закрытие [SSM2-01](#ssm2-01-independent-address-validation) ожидает отдельной приёмки. Следующий подэтап по плану — 06.2 Replay.
+**06.1 принят, [SSM2-01](#ssm2-01-independent-address-validation) закрыта.** Локальный Replay архива SQLite v1 прошёл Final QA 06.2.
 
 | Этап | Результат | Условие перехода | Статус |
 |---|---|---|---|
@@ -8,9 +8,9 @@
 | 1 | Python skeleton + TCP | pytest: connect, fragmented read, EOF, timeout, cancellation, close | ✅ Завершён |
 | 2 | ELM driver + simulator | Тесты prompt, echo, error, malformed, oversize, timeout, serialization, forbidden commands | ✅ Завершён |
 | 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | ПО готово, аппаратная проверка отложена |
-| 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, открыта [SSM2-01](#ssm2-01-independent-address-validation) |
+| 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, [SSM2-01](#ssm2-01-independent-address-validation) закрыта |
 | 5 | Registry и telemetry | Частота в виртуальном времени, timestamps, scheduler, ограничение очереди, triggers, SQLite | ✅ Программная проверка завершена |
-| 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | В работе, 06.1 ожидает приёмки |
+| 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | В работе, 06.2 прошёл Final QA |
 | 7 | P0304 | Отчёт с наблюдениями, неопределённостью и планом механической проверки | ⏳ Ожидает |
 
 ## Результаты по этапам
@@ -697,8 +697,8 @@ owner authorizes it.
 - [x] Windows Final QA — Python 3.13.2, 2300 tests passed
 - [x] Ruff format and lint, strict mypy, pip check and Git diff check passed
 
-Hardware compatibility remains unverified. Complete [SSM2-01](#ssm2-01-independent-address-validation)
-before hardware tests or external MCP access. [Publication contract](docs/specs/telemetry-record-publication.md) ·
+Hardware compatibility remains unverified. [SSM2-01](#ssm2-01-independent-address-validation)
+was accepted in 06.1. [Publication contract](docs/specs/telemetry-record-publication.md) ·
 [TCP acceptance tests](tests/integration/test_telemetry_record_publication_tcp.py).
 
 #### 05.6.8 Collector Integration & Final QA — SOFTWARE COMPLETE
@@ -732,8 +732,8 @@ These figures describe the deterministic simulator trace. Physical adapter throu
 
 ### Sprint 06 — MCP & Replay
 
-- 06.1 — SSM2-01. Программные проверки A01–A05 пройдены, 58 целевых вариантов и 2500 тестов в полном прогоне.
-- 06.2 — воспроизведение SQLite v1 без соединения с автомобилем.
+- [x] 06.1 — SSM2-01. Программные проверки A01–A05 приняты, 58 целевых вариантов и 2500 тестов в полном прогоне.
+- [x] 06.2 — [Replay SQLite v1](docs/specs/replay.md) без соединения с автомобилем. На Windows прошли [32 варианта A06–A10](tests/integration/test_replay.py) и 2532 теста полного прогона.
 - 06.3 — управление локальной записью на симуляторе.
 - 06.4 — типизированный MCP stdio.
 - 06.5 — сквозные проверки и Final QA.
@@ -742,9 +742,9 @@ These figures describe the deterministic simulator trace. Physical adapter throu
 
 ### SSM2-01 Independent address validation
 
-- [ ] **Независимо проверять разрешение на чтение каждого SSM2-адреса непосредственно перед отправкой по CAN и K-Line.** Закрыть задачу до аппаратных испытаний и до открытия внешнего MCP API.
+- [x] **Независимо проверять разрешение на чтение каждого SSM2-адреса непосредственно перед отправкой по CAN и K-Line.** Закрыто владельцем по итогам Final QA 06.1 на `efea8a6e09ea607f4d231889b54cccc8f928c963`.
 
-В 06.1 клиент проверяет все адреса пакета, а драйвер под блокировкой сверяет владельца, поколение TCP-соединения и точный кадр для запрошенного адреса. Проверки выполнены на симуляторе. До отдельной приёмки SSM2-01 запуск MCP и аппаратные испытания отложены. [Контракт](docs/specs/ssm2-client.md#sprint-061--ssm2-01) · [Тесты](tests/integration/test_ssm_read_permissions.py).
+В 06.1 клиент проверяет все адреса пакета, а драйвер под блокировкой сверяет владельца, поколение TCP-соединения и точный кадр для запрошенного адреса. Проверки выполнены на симуляторе. Аппаратные испытания согласуются отдельно. [Контракт](docs/specs/ssm2-client.md#sprint-061--ssm2-01) · [Тесты](tests/integration/test_ssm_read_permissions.py).
 
 **Критерии приёмки**
 

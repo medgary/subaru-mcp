@@ -84,8 +84,8 @@ over loopback TCP for OBD-II CAN, SSM2 CAN and SSM2 K-Line.
 The scheduler checks parameter IDs against the trusted session catalog.
 Sprint 06.1 checks the resulting SSM profile against the client's trusted
 definitions before accepting a pending batch. The driver independently checks
-the requested address and frame before transmission. Separate acceptance of
-[SSM2-01](../../ROADMAP.md#ssm2-01-independent-address-validation) is pending.
+the requested address and frame before transmission. The project owner accepted
+[SSM2-01](../../ROADMAP.md#ssm2-01-independent-address-validation) after 06.1 Final QA.
 
 ## Explicit limits
 

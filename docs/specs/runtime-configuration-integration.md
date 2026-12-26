@@ -83,7 +83,6 @@ capability discovery outside the owner initialization callback remain.
 No new dependencies, raw endpoint, external MCP API or production session
 factory are added. Physical vehicle and ELM327 validation remain deferred
 until software development is complete and the owner approves hardware tests.
-[SSM2-01](../../ROADMAP.md#ssm2-01-independent-address-validation) must be
-resolved before hardware testing or opening the external MCP API.
+[SSM2-01](../../ROADMAP.md#ssm2-01-independent-address-validation) was resolved in 06.1.
 
 The next development stage is **05.6.7 Telemetry Record Publication**.
