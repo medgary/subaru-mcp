@@ -104,7 +104,14 @@ class Session:
 
 @asynccontextmanager
 async def session(
-    protocol, code, *, fault=None, valid=True, waiter=None, close_gate=None
+    protocol,
+    code,
+    *,
+    fault=None,
+    valid=True,
+    waiter=None,
+    close_gate=None,
+    start_with_both: bool = False,
 ):
     scenario = DiagnosticScenario("p0304_hot_load", protocol=code)
     scenario.advance(70)
@@ -149,8 +156,9 @@ async def session(
         executor = DiagnosticReadingExecutor(config, clock, **clients)
         tasks = build_schedule(catalog, protocol=protocol, start_ns=0)
         assert tuple(t.parameter.definition.id for t in tasks) == ids
+        initial_tasks = tasks if start_with_both else tasks[:1]
         loop = TelemetryCollectionLoop(
-            config, clock, executor, tasks[:1], catalog=catalog, waiter=waiter
+            config, clock, executor, initial_tasks, catalog=catalog, waiter=waiter
         )
 
         async def initialize():

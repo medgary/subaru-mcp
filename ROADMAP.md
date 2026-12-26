@@ -1,6 +1,6 @@
 # Дорожная карта
 
-**05.6.6 Runtime Polling Configuration прошёл финальную программную проверку на Windows и Linux.** Следующий этап — 05.6.7 Telemetry Record Publication. [Результаты QA](docs/specs/runtime-configuration-integration.md#final-qa-results) относятся к тестам на симуляторе.
+**05.6.7 Telemetry Record Publication прошёл финальную программную проверку на Windows.** Полная регрессия — 2300 тестов. Следующий этап — 05.6.8 Collector Integration & Final QA. Результаты приёмки относятся к локальному симулятору. [Отчёт 05.6.7](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
 
 | Этап | Результат | Условие перехода | Статус |
 |---|---|---|---|
@@ -9,7 +9,7 @@
 | 2 | ELM driver + simulator | Тесты prompt, echo, error, malformed, oversize, timeout, serialization, forbidden commands | ✅ Завершён |
 | 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | ПО готово, аппаратная проверка отложена |
 | 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, открыта [SSM2-01](#ssm2-01-independent-address-validation) |
-| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | 🔄 В работе, завершён 05.6.6 |
+| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | 🔄 В работе, завершён 05.6.7 |
 | 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | ⏳ Ожидает |
 | 7 | P0304 | Отчёт с наблюдениями, неопределённостью и планом механической проверки | ⏳ Ожидает |
 
@@ -370,12 +370,12 @@ Limitations:
 - [x] 05.3 — Capability Discovery & Parameter Resolution
 - [x] 05.4 — Telemetry Sample Model & Timestamping
 - [x] 05.5 — Priority Polling Scheduler
-- [ ] 05.6 — Telemetry Collector & Session Management (05.6.1–05.6.6 complete, 05.6.7 next)
+- [ ] 05.6 — Telemetry Collector & Session Management (05.6.1–05.6.7 complete, 05.6.8 next)
 - [ ] 05.7 — Ring Buffer & Diagnostic Triggers
 - [ ] 05.8 — SQLite Persistence
 - [ ] 05.9 — Integration & Final QA
 
-The regression suite grew from 810 passing tests at 05.1 to 2286 at 05.6.6.
+The regression suite grew from 810 passing tests at 05.1 to 2300 at 05.6.7.
 
 ### Sprint 04.6.3.2 — Diagnostic Scenarios
 
@@ -575,7 +575,7 @@ Sprint 05.4.2 completed:
 - [x] 05.6.4 Async Telemetry Collection Loop
 - [x] 05.6.5 Error Handling & Cancellation
 - [x] 05.6.6 Runtime Polling Configuration
-- [ ] 05.6.7 Telemetry Record Publication
+- [x] 05.6.7 Telemetry Record Publication
 - [ ] 05.6.8 Integration & Final QA
 
 #### 05.6.4 — Async Telemetry Collection Loop
@@ -686,11 +686,20 @@ The simulator cannot establish physical ELM327 or ECU compatibility.
 Hardware testing remains deferred until the software is complete and the
 owner authorizes it.
 
-#### 05.6.7 Telemetry Record Publication — NEXT
+#### 05.6.7 Telemetry Record Publication — SOFTWARE COMPLETE
 
-- [ ] SDD & Architecture
-- [ ] TDD RED / GREEN / REFACTOR
-- [ ] Integration & Final QA
+- [x] SDD & Architecture
+- [x] RED — 8 unit cases confirmed the baseline implementation
+- [x] GREEN — the existing production code meets the publication contract
+- [x] REFACTOR review — the unit tests remain as approved
+- [x] A13 — 6 TCP cases cover continuation and graceful stop on OBD-II CAN,
+  SSM2 CAN and SSM2 K-Line
+- [x] Windows Final QA — Python 3.13.2, 2300 tests passed
+- [x] Ruff format and lint, strict mypy, pip check and Git diff check passed
+
+Hardware compatibility remains unverified. Complete [SSM2-01](#ssm2-01-independent-address-validation)
+before hardware tests or external MCP access. [Publication contract](docs/specs/telemetry-record-publication.md) ·
+[Final QA report](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
 
 #### 05.6.8 Collector Integration & Final QA — PENDING
 

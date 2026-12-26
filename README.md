@@ -6,7 +6,7 @@
 
 ## Состояние проекта
 
-**Sprint 05.6.6 [Runtime Polling Configuration](#runtime-polling-configuration) прошёл программную приёмку на Windows и Linux.** На каждой платформе прошли все 2286 тестов. Следующий этап — 05.6.7 Telemetry Record Publication.
+**Sprint 05.6.7 Telemetry Record Publication прошёл программную приёмку на Windows.** В полной регрессии прошли 2300 тестов. Шесть сценариев TCP подтвердили backpressure и graceful stop для OBD-II CAN, SSM2 CAN и SSM2 K-Line. Следующий этап — 05.6.8 Collector Integration & Final QA. [Результаты 05.6.7](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
 
 Совместимость с физическим ELM327 и ЭБУ автомобиля пока не подтверждена. До аппаратных испытаний и открытия внешнего MCP API нужно закрыть [задачу SSM2-01](ROADMAP.md#ssm2-01-independent-address-validation) по проверке адресов перед отправкой.
 
@@ -766,4 +766,18 @@ MCP configuration API or durable revision history is introduced by this
 stage. Existing cleanup timeout limitations remain. Physical vehicle and
 ELM327 hardware validation are deferred until software development is complete.
 
-The next stage is **05.6.7 Telemetry Record Publication**.
+### Telemetry Record Publication
+
+`run_records()` and `DiagnosticSessionOwner.run()` await a single typed
+consumer for both `TelemetrySample` and `TelemetryFailure`. Records reach
+the callback in sequence order. The next diagnostic request waits for the
+callback to return. Each committed record gets one publication attempt.
+Delivery guarantees are outside this contract.
+
+The existing callback and production code satisfy the publication contract.
+Final QA on Windows with Python 3.13.2 passed all 2300 tests, including
+eight publication unit cases and six TCP acceptance cases. The TCP cases
+cover continuation and graceful stop with publication paused on OBD-II CAN,
+SSM2 CAN and SSM2 K-Line. Hardware compatibility remains unverified.
+[Publication contract](docs/specs/telemetry-record-publication.md) ·
+[Final QA report](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
