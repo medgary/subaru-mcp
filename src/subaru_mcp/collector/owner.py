@@ -5,7 +5,13 @@ from collections.abc import Awaitable, Callable
 
 from subaru_mcp.collector.lifecycle import SessionLifecycle
 from subaru_mcp.collector.loop import TelemetryCollectionLoop
-from subaru_mcp.collector.model import SessionConfig, SessionSnapshot, SessionState
+from subaru_mcp.collector.model import (
+    RuntimeConfigurationSnapshot,
+    SessionConfig,
+    SessionSnapshot,
+    SessionState,
+)
+from subaru_mcp.scheduler.configuration import PollingOverride
 from subaru_mcp.telemetry.clock import Clock
 from subaru_mcp.telemetry.quality import TelemetryRecord
 
@@ -39,6 +45,16 @@ class DiagnosticSessionOwner:
 
     def snapshot(self) -> SessionSnapshot:
         return self._lifecycle.snapshot()
+
+    def configuration_snapshot(self) -> RuntimeConfigurationSnapshot:
+        """Observe the collection loop's committed runtime configuration."""
+        return self._loop.configuration_snapshot()
+
+    def request_reconfiguration(self, overrides: tuple[PollingOverride, ...]) -> None:
+        """Admit configuration changes only during active collection."""
+        if self._stop or self.snapshot().state is not SessionState.RUNNING:
+            raise RuntimeError("Runtime polling configuration is unavailable")
+        self._loop.request_reconfiguration(overrides)
 
     def request_stop(self) -> None:
         self._stop = True

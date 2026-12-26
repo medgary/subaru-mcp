@@ -1,10 +1,17 @@
 # Subaru MCP Diagnostics
 
-Версия документации 0.1-draft · 23.12.2026 · Private (личное использование).
+Версия документации 0.1-draft · 26.12.2026 · Private (личное использование).
 
 Цель: сбор диагностической телеметрии Subaru Impreza WRX 2008 через Wi-Fi ELM327 и последующий анализ P0304. Двигатель EJ205/EJ255 пока не установлен. Проект не управляет автомобилем и не заменяет механическую диагностику.
 
+## Состояние проекта
+
+**Sprint 05.6.6 [Runtime Polling Configuration](#runtime-polling-configuration) прошёл программную приёмку на Windows и Linux.** На каждой платформе прошли все 2286 тестов. Следующий этап — 05.6.7 Telemetry Record Publication.
+
+Совместимость с физическим ELM327 и ЭБУ автомобиля пока не подтверждена. До аппаратных испытаний и открытия внешнего MCP API нужно закрыть [задачу SSM2-01](ROADMAP.md#ssm2-01-independent-address-validation) по проверке адресов перед отправкой.
+
 ## Установка документации
+
 Распакуйте архив в `C:\Users\Admin\PycharmProjects\subaru-mcp`, сохранив существующие `.venv` и `references`. Если файлы уже существуют, сравните их перед заменой. В PowerShell:
 
 ```powershell
@@ -16,7 +23,7 @@
 
 Если корневой Git не создан, выполните `git init` в корне и повторите проверку. Не добавляйте вложенные репозитории в индекс. Коммит только после согласования.
 
-Читайте SPEC.md, ROADMAP.md, затем docs/research/reference-analysis.md. На этом этапе нет исполняемого кода, зависимостей или подключения к ЭБУ. Лицензия нового кода не выбрана; Private означает режим использования, а не замену лицензий источников.
+Начните с [требований](SPEC.md), [дорожной карты](ROADMAP.md) и [анализа референсных реализаций](docs/research/reference-analysis.md). Для программной проверки используется локальный TCP-симулятор. Лицензия нового кода не выбрана. При частном использовании сохраняются условия лицензий источников.
 
 ## Hardware Probe
 
@@ -477,7 +484,7 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - 79 dedicated clock tests.
 - No additional dependencies.
 
-**Current test baseline:** 1396 passed.
+The clock implementation passed the 1396-test regression at Sprint 05.4.2.
 
 
 - Immutable telemetry failure model.
@@ -620,10 +627,8 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - One-shot collection loop execution.
 - Deterministic testing with injectable clock and waiter.
 
-### Current Development Status
+### Sprint 05.6.4 QA
 
-- Sprint 05.6.4: Completed.
-- Sprint 05.6.5: Error Handling & Cancellation — Next.
 - Full regression: 2015 tests passed.
 - Ruff: All checks passed.
 - Mypy: 55 source files, no issues.
@@ -643,10 +648,8 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 - Exception integrity preservation.
 - Deterministic, side-effect-free classification.
 
-### Current Development Status
+### Sprint 05.6.5.1 QA
 
-- Sprint 05.6.5.1: Completed.
-- Sprint 05.6.5.2: Failure-Aware Diagnostic Execution — Next.
 - Full regression: 2089 tests passed.
 - Ruff: All checks passed.
 - Mypy: 56 source files, no issues.
@@ -723,3 +726,44 @@ Validation: 929 passing tests, Ruff and Mypy clean.
 **Validation:** 18 end-to-end integration tests, 8 simulator server tests, 22 simulator fault injection tests, 16 session owner tests, and 2194 full regression tests passed.
 
 **Known limitations:** Cleanup has no enforced timeout. Complete background task leak freedom has not been formally established. Capability discovery remains outside session ownership initialization. Physical vehicle and ELM327 hardware validation remain pending.
+
+### Runtime Polling Configuration
+
+- Optional trusted resolved catalog for the existing telemetry collection loop.
+- Synchronous, active-session configuration requests and immutable snapshots
+  through `TelemetryCollectionLoop` and `DiagnosticSessionOwner`.
+- Atomic enable/disable, frequency and priority changes using the existing
+  scheduler configuration function; one bounded pending batch.
+- Application only at a safe boundary after read, record delivery and failure
+  policy; no-op requests do not increment the configuration revision.
+- Monotonic deadline handling, interruptible empty-schedule waiting, retained
+  fairness and continuous record sequence across configuration changes.
+- Stop, fatal failure and cancellation discard uncommitted changes; resource
+  cleanup and legacy collection APIs retain their existing contracts.
+- Real diagnostic clients verified over the TCP simulator for OBD-II CAN,
+  SSM2 CAN and SSM2 K-Line, including fault injection after a committed update.
+- No new dependencies, automatic retries, reconnection, protocol fallback,
+  arbitrary diagnostic commands or ECU writes.
+
+**Sprint 05.6.6 passed final software QA on both platforms.** The 92
+runtime configuration cases comprise 40 initial cases, 21 extended QA cases
+and 31 final TCP integration cases. All are included in each full regression.
+
+| Platform | Python | Full regression |
+|---|---|---|
+| Windows | 3.13.2 | 2286 passed in 24.99s |
+| Linux | 3.12.16 | 2286 passed in 13.52s |
+
+Ruff formatting and lint checks, strict mypy and `pip check` passed on both
+platforms. Windows also passed `git diff --check`. See the
+[final QA results](docs/specs/runtime-configuration-integration.md#final-qa-results).
+
+**Known limitations:** Requests are single-event-loop only. The caller must
+supply the catalog resolved from trusted session capability evidence. Admission
+is not an application acknowledgement; configuration revisions are in-memory
+only. No aggregate hardware rate budget, production session factory, external
+MCP configuration API or durable revision history is introduced by this
+stage. Existing cleanup timeout limitations remain. Physical vehicle and
+ELM327 hardware validation are deferred until software development is complete.
+
+The next stage is **05.6.7 Telemetry Record Publication**.

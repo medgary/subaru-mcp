@@ -5,9 +5,11 @@ from collections.abc import Awaitable, Callable
 
 from subaru_mcp.collector.executor import DiagnosticReadingExecutor
 from subaru_mcp.collector.failure import can_continue
-from subaru_mcp.collector.model import SessionConfig
+from subaru_mcp.collector.model import RuntimeConfigurationSnapshot, SessionConfig
 from subaru_mcp.collector.waiter import AsyncioCollectionWaiter, CollectionWaiter
 from subaru_mcp.registry.model import Protocol
+from subaru_mcp.registry.resolved_catalog import ResolvedParameterCatalog
+from subaru_mcp.scheduler.configuration import PollingOverride, reconfigure_schedule
 from subaru_mcp.scheduler.deadline import advance_deadline, next_wakeup_ns
 from subaru_mcp.scheduler.model import PollingTask
 from subaru_mcp.scheduler.overload import select_next_fair
@@ -26,6 +28,7 @@ class TelemetryCollectionLoop:
         tasks: tuple[PollingTask, ...],
         *,
         waiter: CollectionWaiter | None = None,
+        catalog: ResolvedParameterCatalog | None = None,
     ) -> None:
         if not isinstance(config, SessionConfig):
             raise ValueError("Invalid session configuration")  # noqa: TRY004
@@ -39,11 +42,17 @@ class TelemetryCollectionLoop:
             raise ValueError("Executor configuration or clock mismatch")
         if waiter is not None and not callable(getattr(waiter, "wait", None)):
             raise ValueError("Invalid waiter")
-        select_next(tasks, now_ns=0)
-        if any(
-            task.parameter.definition.protocol is not config.protocol for task in tasks
-        ):
-            raise ValueError("Schedule protocol does not match session")
+        if catalog is None:
+            # Keep the legacy validation path for callers without a catalog.
+            select_next(tasks, now_ns=0)
+            if any(
+                task.parameter.definition.protocol is not config.protocol
+                for task in tasks
+            ):
+                raise ValueError("Schedule protocol does not match session")
+        else:
+            # The pure helper also validates the schedule and session protocol.
+            reconfigure_schedule(tasks, catalog, (), protocol=config.protocol, now_ns=0)
         self._config = config
         self._clock = clock
         self._executor = executor
@@ -52,6 +61,11 @@ class TelemetryCollectionLoop:
         self._wake_event = asyncio.Event()
         self._started = False
         self._next_sequence = 0
+        self._catalog = catalog
+        self._revision = 0
+        self._pending: tuple[PollingOverride, ...] | None = None
+        self._active = False
+        self._stop_requested = False
 
     async def run(
         self, on_sample: Callable[[TelemetrySample], Awaitable[None]]
@@ -117,24 +131,67 @@ class TelemetryCollectionLoop:
         self._tasks = tuple(updated if item is task else item for item in self._tasks)
         self._next_sequence += 1
 
+    def request_reconfiguration(self, overrides: tuple[PollingOverride, ...]) -> None:
+        """Validate and admit one batch for the next safe polling boundary."""
+        if not self._active or self._stop_requested or self._catalog is None:
+            raise RuntimeError("Runtime polling configuration is unavailable")
+        if self._pending is not None:
+            raise RuntimeError("A polling configuration request is already pending")
+        # Validate synchronously without publishing or reading the clock.
+        reconfigure_schedule(
+            self._tasks,
+            self._catalog,
+            overrides,
+            protocol=self._config.protocol,
+            now_ns=0,
+        )
+        self._pending = overrides
+        self._wake_event.set()
+
+    def _apply_pending(self, now_ns: int) -> None:
+        if self._pending is None:
+            return
+        assert self._catalog is not None
+        candidate = reconfigure_schedule(
+            self._tasks,
+            self._catalog,
+            self._pending,
+            protocol=self._config.protocol,
+            now_ns=now_ns,
+        )
+        if candidate != self._tasks:
+            self._tasks = candidate
+            self._revision += 1
+        self._pending = None
+
     async def _run_loop(self, step: Callable[[PollingTask], Awaitable[None]]) -> None:
         self._started = True
-        while not self._wake_event.is_set():
-            now_ns = self._clock.monotonic_ns()
-            task = select_next_fair(
-                self._tasks, now_ns=now_ns, policy=self._config.aging_policy
-            )
-            if task is None:
-                await self._waiter.wait(
-                    deadline_ns=next_wakeup_ns(self._tasks, now_ns=now_ns),
-                    clock=self._clock,
-                    wake_event=self._wake_event,
+        self._active = True
+        try:
+            while not self._stop_requested:
+                # The previous read, record commit, callback and failure policy
+                # have completed. No await until selection or waiting.
+                now_ns = self._clock.monotonic_ns()
+                self._apply_pending(now_ns)
+                self._wake_event.clear()
+                task = select_next_fair(
+                    self._tasks, now_ns=now_ns, policy=self._config.aging_policy
                 )
-            else:
-                await step(task)
-            await asyncio.sleep(0)
+                if task is None:
+                    await self._waiter.wait(
+                        deadline_ns=next_wakeup_ns(self._tasks, now_ns=now_ns),
+                        clock=self._clock,
+                        wake_event=self._wake_event,
+                    )
+                else:
+                    await step(task)
+                await asyncio.sleep(0)
+        finally:
+            self._pending = None
+            self._active = False
 
     def request_stop(self) -> None:
+        self._stop_requested = True
         self._wake_event.set()
 
     @property
@@ -144,6 +201,12 @@ class TelemetryCollectionLoop:
     @property
     def clock(self) -> Clock:
         return self._clock
+
+    def configuration_snapshot(self) -> RuntimeConfigurationSnapshot:
+        """Observe the committed schedule without reading the clock."""
+        return RuntimeConfigurationSnapshot(
+            self._revision, self._tasks, self._pending is not None
+        )
 
     def schedule(self) -> tuple[PollingTask, ...]:
         return self._tasks

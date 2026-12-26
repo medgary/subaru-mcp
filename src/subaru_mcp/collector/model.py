@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 
 from subaru_mcp.registry.model import Protocol
+from subaru_mcp.scheduler.model import PollingTask
 from subaru_mcp.scheduler.overload import AgingPolicy
 
 
@@ -71,3 +72,12 @@ class SessionSnapshot:
                 raise ValueError("Failed session requires a nonblank reason")
         elif self.failure_reason is not None:
             raise ValueError("Failure reason requires failed state")
+
+
+@dataclass(frozen=True)
+class RuntimeConfigurationSnapshot:
+    """Active schedule, effective configuration revision and pending status."""
+
+    revision: int
+    tasks: tuple[PollingTask, ...]
+    pending: bool

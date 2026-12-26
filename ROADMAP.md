@@ -1,17 +1,21 @@
 # Дорожная карта
 
+**05.6.6 Runtime Polling Configuration прошёл финальную программную проверку на Windows и Linux.** Следующий этап — 05.6.7 Telemetry Record Publication. [Результаты QA](docs/specs/runtime-configuration-integration.md#final-qa-results) относятся к тестам на симуляторе.
+
 | Этап | Результат | Условие перехода | Статус |
 |---|---|---|---|
 | 0 | Документы и первичный аудит | Пользователь согласовал SPEC и ADR; SHA сверены | ✅ Завершён |
 | 1 | Python skeleton + TCP | pytest: connect, fragmented read, EOF, timeout, cancellation, close | ✅ Завершён |
 | 2 | ELM driver + simulator | Тесты prompt, echo, error, malformed, oversize, timeout, serialization, forbidden commands | ✅ Завершён |
-| 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | 🔄 Следующий этап |
-| 4 | OBD-II и SSM | Тесты идентификации, capability, декодирования, отказа запрещённых операций; реальные ответы сохранены | ⏳ Ожидает |
-| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | ⏳ Ожидает |
+| 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | ПО готово, аппаратная проверка отложена |
+| 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, открыта [SSM2-01](#ssm2-01-independent-address-validation) |
+| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | 🔄 В работе, завершён 05.6.6 |
 | 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | ⏳ Ожидает |
 | 7 | P0304 | Отчёт с наблюдениями, неопределённостью и планом механической проверки | ⏳ Ожидает |
 
-## Результаты завершённых этапов
+## Результаты по этапам
+
+Промежуточные списки задач и размеры регрессионного набора отражают состояние на момент соответствующего этапа.
 
 ### Sprint 00 — Подготовка проекта
 
@@ -362,16 +366,16 @@ Limitations:
 ### Sprint 05 — Parameter Registry & Telemetry Collector
 
 - [x] 05.1 — Parameter Registry Model
-- [ ] 05.2 — RomRaider Parameter Definitions
-- [ ] 05.3 — Capability Discovery & Parameter Resolution
-- [ ] 05.4 — Telemetry Sample Model & Timestamping
-- [ ] 05.5 — Priority Polling Scheduler
-- [ ] 05.6 — Telemetry Collector & Session Management
+- [x] 05.2 — RomRaider Parameter Definitions
+- [x] 05.3 — Capability Discovery & Parameter Resolution
+- [x] 05.4 — Telemetry Sample Model & Timestamping
+- [x] 05.5 — Priority Polling Scheduler
+- [ ] 05.6 — Telemetry Collector & Session Management (05.6.1–05.6.6 complete, 05.6.7 next)
 - [ ] 05.7 — Ring Buffer & Diagnostic Triggers
 - [ ] 05.8 — SQLite Persistence
 - [ ] 05.9 — Integration & Final QA
 
-Current regression baseline: 810 passing automated tests.
+The regression suite grew from 810 passing tests at 05.1 to 2286 at 05.6.6.
 
 ### Sprint 04.6.3.2 — Diagnostic Scenarios
 
@@ -412,18 +416,6 @@ Regression: 929 passing tests
 
 ### Sprint 05.3 — Capability Discovery & Parameter Resolution
 
-Status: Next
-
-- [ ] Capability resolution specification
-- [ ] SSM capability resolution
-- [ ] OBD-II capability resolution
-- [ ] Resolved parameter catalog
-- [ ] Integration & Final QA
-
-
-
-### Sprint 05.3 — Capability Discovery & Parameter Resolution
-
 **Status: COMPLETED (software validation)**
 
 - [x] 05.3.1 — Capability Model & SDD
@@ -449,11 +441,7 @@ Architecture readiness: `docs/architecture/capability-readiness.md`
 
 ### Sprint 05.4 — Telemetry Sample Model & Timestamping
 
-**Status: NEXT**
-
-Current baseline: 1254 passing tests.
-
-### Sprint 05.4 — Telemetry Sample Model & Timestamping
+The starting baseline was 1254 passing tests.
 
 - [x] 05.4.1 — Telemetry Sample Model & SDD
   - [x] Specification
@@ -561,27 +549,15 @@ Sprint 05.4.2 completed:
     - [x] Collector Readiness
     - [x] Final QA
 
-- [ ] 05.6 Telemetry Collector & Session Management
-
-
-- [ ] 05.6 Telemetry Collector & Session Management
-  - [x] 05.6.1 Collector Architecture & Session Model
-    - [x] SDD
-    - [x] TDD RED
-    - [x] TDD GREEN
-    - [x] REFACTOR
-    - [x] Extended QA
-    - [x] Final QA
-  - [ ] 05.6.2 Diagnostic Session Lifecycle
-  - [ ] 05.6.3 Diagnostic Reading Execution
-  - [ ] 05.6.4 Async Telemetry Collection Loop
-  - [ ] 05.6.5 Error Handling & Cancellation
-  - [ ] 05.6.6 Runtime Polling Configuration
-  - [ ] 05.6.7 Telemetry Record Publication
-  - [ ] 05.6.8 Integration & Final QA
-
+### Sprint 05.6 — Telemetry Collector & Session Management
 
 - [x] 05.6.1 Collector Architecture & Session Model
+  - [x] SDD
+  - [x] TDD RED
+  - [x] TDD GREEN
+  - [x] REFACTOR
+  - [x] Extended QA
+  - [x] Final QA
 - [x] 05.6.2 Diagnostic Session Lifecycle
   - [x] SDD
   - [x] TDD RED
@@ -589,15 +565,6 @@ Sprint 05.4.2 completed:
   - [x] REFACTOR
   - [x] Extended QA
   - [x] Final QA — 1926 passed
-- [ ] 05.6.3 Diagnostic Reading Execution
-- [ ] 05.6.4 Async Telemetry Collection Loop
-- [ ] 05.6.5 Error Handling & Cancellation
-- [ ] 05.6.6 Runtime Polling Configuration
-- [ ] 05.6.7 Telemetry Record Publication
-- [ ] 05.6.8 Integration & Final QA
-
-- [x] 05.6.1 Collector Architecture & Session Model
-- [x] 05.6.2 Diagnostic Session Lifecycle
 - [x] 05.6.3 Diagnostic Reading Execution
   - [x] SDD
   - [x] TDD RED
@@ -605,9 +572,9 @@ Sprint 05.4.2 completed:
   - [x] REFACTOR
   - [x] Extended QA
   - [x] Final QA — 1973 passed
-- [ ] 05.6.4 Async Telemetry Collection Loop
-- [ ] 05.6.5 Error Handling & Cancellation
-- [ ] 05.6.6 Runtime Polling Configuration
+- [x] 05.6.4 Async Telemetry Collection Loop
+- [x] 05.6.5 Error Handling & Cancellation
+- [x] 05.6.6 Runtime Polling Configuration
 - [ ] 05.6.7 Telemetry Record Publication
 - [ ] 05.6.8 Integration & Final QA
 
@@ -651,9 +618,8 @@ Status: COMPLETED
 Status: COMPLETED
 
 
-#### 05.6.5 Error Handling & Cancellation
+#### 05.6.5 Intermediate QA results
 
-- [x] 05.6.5.1 Failure Classification & Policy
 - [x] 05.6.5.2 Failure-Aware Diagnostic Execution
   - [x] SDD specification
   - [x] TDD RED
@@ -661,14 +627,6 @@ Status: COMPLETED
   - [x] REFACTOR & Extended QA
   - [x] Backward Compatibility
   - [x] Final QA — 2138 tests passed
-- [ ] 05.6.5.3 Failure-Aware Collection Loop
-- [ ] 05.6.5.4 Session Ownership & Cancellation
-- [ ] 05.6.5.5 Integration & Final QA
-
-#### 05.6.5 Error Handling & Cancellation
-
-- [x] 05.6.5.1 Failure Classification & Policy
-- [x] 05.6.5.2 Failure-Aware Diagnostic Execution
 - [x] 05.6.5.3 Failure-Aware Collection Loop
   - [x] SDD specification
   - [x] TDD RED
@@ -676,15 +634,6 @@ Status: COMPLETED
   - [x] REFACTOR & Extended QA
   - [x] Backward Compatibility
   - [x] Final QA — 2160 tests passed
-- [ ] 05.6.5.4 Session Ownership & Cancellation
-- [ ] 05.6.5.5 Integration & Final QA
-
-
-#### 05.6.5 Error Handling & Cancellation
-
-- [x] 05.6.5.1 Failure Classification & Policy
-- [x] 05.6.5.2 Failure-Aware Diagnostic Execution
-- [x] 05.6.5.3 Failure-Aware Collection Loop
 - [x] 05.6.5.4 Session Ownership & Cancellation
   - [x] SDD specification
   - [x] TDD RED
@@ -693,8 +642,6 @@ Status: COMPLETED
   - [x] Resource ownership and cancellation tests
   - [x] Backward Compatibility
   - [x] Final QA — 2176 tests passed
-- [ ] 05.6.5.5 Integration & Final QAc
-
 
 #### 05.6.5 Error Handling & Cancellation — COMPLETE
 
@@ -714,8 +661,58 @@ Status: COMPLETED
   - [x] Backward Compatibility
   - [x] Final QA — 2194 tests passed
 
-#### 05.6.6 Runtime Polling Configuration — NEXT
+#### 05.6.6 Runtime Polling Configuration — SOFTWARE COMPLETE
+
+- [x] SDD & Architecture (RPC-01–RPC-09)
+- [x] TDD RED — 40 expected failures; 2194 baseline tests passed
+- [x] TDD GREEN — 2234 tests passed
+- [x] REFACTOR & Extended QA — 2255 tests passed
+- [x] Integration & Final QA
+  - [x] Live switching, empty-schedule wake and invalid batch rejection
+  - [x] OBD-II CAN / SSM2 CAN / SSM2 K-Line TCP simulator integration
+  - [x] Fault injection, NO DATA policy, publication and cancellation boundaries
+  - [x] Resource cleanup, continuous sequence and exact read-only commands
+  - [x] Backward Compatibility
+  - [x] Linux Final QA — Python 3.12.16, 2286 passed in 13.52s
+  - [x] Windows Final QA — Python 3.13.2, 2286 passed in 24.99s
+  - [x] Ruff format and lint, strict mypy and `pip check` passed on both platforms
+  - [x] Windows `git diff --check` passed
+- [ ] Project owner approval for the 05.6.6 commit
+
+The full regression includes 92 runtime configuration cases. The final 31
+TCP integration cases extended the suite without changing production code.
+See [final acceptance](docs/specs/runtime-configuration-integration.md).
+The simulator cannot establish physical ELM327 or ECU compatibility.
+Hardware testing remains deferred until the software is complete and the
+owner authorizes it.
+
+#### 05.6.7 Telemetry Record Publication — NEXT
 
 - [ ] SDD & Architecture
-- [ ] Runtime Configuration Implementation
+- [ ] TDD RED / GREEN / REFACTOR
 - [ ] Integration & Final QA
+
+#### 05.6.8 Collector Integration & Final QA — PENDING
+
+- [ ] End-to-end collector acceptance and full regression
+
+## Технический долг
+
+### SSM2-01 Independent address validation
+
+- [ ] **Независимо проверять разрешение на чтение каждого SSM2-адреса непосредственно перед отправкой по CAN и K-Line.** Закрыть задачу до аппаратных испытаний и до открытия внешнего MCP API.
+
+В 05.6.6 планировщик проверяет идентификаторы параметров по доверенному каталогу сессии. На нижнем уровне клиент проверяет формат адреса, а драйвер формирует список разрешённых команд из самой команды чтения. Отдельной сверки адреса с разрешениями текущей сессии перед отправкой пока нет.
+
+**Критерии приёмки**
+
+- Проверять разрешение на чтение параметра в диагностическом сервисе. Перед отправкой по CAN и K-Line независимо сверять адрес с проверенным реестром и подтверждёнными возможностями ЭБУ текущей сессии.
+- Отклонять чтение, если адрес неизвестен или не поддерживается, разрешение отсутствует либо относится к другой сессии. Для каждого случая тестовый транспорт должен зафиксировать ноль команд чтения.
+- Для разрешённого адреса подтвердить ровно одно штатное чтение в отдельном тесте каждого транспорта. Сохранить запрет записи в ЭБУ и произвольных команд.
+
+Основания — [SPEC F05](SPEC.md#L13), [ADR-0002](docs/decisions/0002-ssm2-transport.md#L5) и [правила проекта](AGENTS.md#L7).
+Проверенные участки `subaru-mcp` на `e09ff01a8c6f19a572c94a44776ff4969be74323` —
+[планировщик](src/subaru_mcp/scheduler/configuration.py#L33-L48),
+[SSM2-клиент](src/subaru_mcp/ssm/client.py#L71-L91),
+[кодек](src/subaru_mcp/ssm/codec.py#L26-L38) и
+[драйвер ELM327](src/subaru_mcp/elm/driver.py#L97-L132).
