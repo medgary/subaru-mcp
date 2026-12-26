@@ -17,6 +17,7 @@ from subaru_mcp.collector.model import (
 )
 from subaru_mcp.collector.owner import DiagnosticSessionOwner
 from subaru_mcp.scheduler.model import PollingTask
+from subaru_mcp.storage._records import ArchiveStatus
 from subaru_mcp.storage.sqlite import SQLiteStore
 from subaru_mcp.telemetry.capture import DiagnosticCapture, DiagnosticEvent
 from subaru_mcp.telemetry.quality import TelemetryRecord
@@ -220,6 +221,9 @@ class SessionRecorder:
         self._archive_started = False
         self._last_event: int | None = None
         self._storage_error: BaseException | None = None
+        self.archive_status: ArchiveStatus | None = None
+        self.committed_revision: int | None = None
+        self.committed_polls = 0
 
     async def run(
         self, owner: DiagnosticSessionOwner, *, capture: DiagnosticCapture | None = None
@@ -231,9 +235,14 @@ class SessionRecorder:
         self._archive_started = False
         self._last_event = None
         self._storage_error = None
+        self.archive_status = None
+        self.committed_revision = None
+        self.committed_polls = 0
 
         def confirm_start() -> None:
             self._archive_started = True
+            self.archive_status = "open"
+            self.committed_revision = 0
 
         async def consume(record: TelemetryRecord) -> None:
             try:
@@ -287,7 +296,8 @@ class SessionRecorder:
         ):
             raise RuntimeError("Profile observer has no matching session")
         await self._persist(
-            lambda confirm: self._writer.append_revision(revision, on_commit=confirm)
+            lambda confirm: self._writer.append_revision(revision, on_commit=confirm),
+            revision=revision.revision,
         )
 
     async def _persist(
@@ -295,12 +305,17 @@ class SessionRecorder:
         operation: Callable[[_OnCommit], Awaitable[None]],
         *,
         event: DiagnosticEvent | None = None,
+        revision: int | None = None,
     ) -> None:
         committed = False
 
         def confirm() -> None:
             nonlocal committed
             committed = True
+            if revision is None:
+                self.committed_polls += 1
+            else:
+                self.committed_revision = revision
             if event is not None:
                 self._last_event = event.trigger.sequence
 
@@ -334,12 +349,14 @@ class SessionRecorder:
                     event=self._unwritten_event(capture),
                     expected_revision=owner.configuration_snapshot().revision,
                 )
+                self.archive_status = "finalized"
                 return
         except Exception as error:
             try:
                 await self._writer.mark_incomplete(
                     snapshot, reason=str(error) or type(error).__name__
                 )
+                self.archive_status = "incomplete"
             except Exception as secondary:  # noqa: BLE001
                 error.add_note(f"Could not mark archive incomplete: {secondary!r}")
             raise
@@ -349,3 +366,4 @@ class SessionRecorder:
             else "Collector terminal snapshot is unavailable"
         )
         await self._writer.mark_incomplete(snapshot, reason=reason)
+        self.archive_status = "incomplete"
