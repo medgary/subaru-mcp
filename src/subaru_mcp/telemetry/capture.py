@@ -181,6 +181,10 @@ class DiagnosticCapture:
             finished=self._finished,
         )
 
+    def latest_event(self) -> DiagnosticEvent | None:
+        """Return the most recently completed event in constant time."""
+        return self._events[-1] if self._events else None
+
     def finish(self) -> None:
         """Seal any partial window after the session owner exits."""
         if self._window is not None:

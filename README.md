@@ -6,7 +6,9 @@
 
 ## Состояние проекта
 
-**Sprint 05.6.7 Telemetry Record Publication прошёл программную приёмку на Windows.** В полной регрессии прошли 2300 тестов. Шесть сценариев TCP подтвердили backpressure и graceful stop для OBD-II CAN, SSM2 CAN и SSM2 K-Line. Следующий этап — 05.6.8 Collector Integration & Final QA. [Результаты 05.6.7](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
+**Sprint 05.8 SQLite Persistence прошёл Final QA на Windows.** Прошли 2434 теста, включая 50 проверок SQLite. Сценарии с локальным TCP-симулятором охватывают OBD-II CAN, SSM2 CAN и SSM2 K-Line. Следующий этап — 05.9 Integration & Final QA.
+
+Сборщик может сохранять сессии, применённые профили, результаты опросов и диагностические окна в локальную базу. Для выгрузки одной сессии в CSV нужен её идентификатор. [Подключение записи, чтение и экспорт](docs/specs/sqlite-persistence.md).
 
 Совместимость с физическим ELM327 и ЭБУ автомобиля пока не подтверждена. До аппаратных испытаний и открытия внешнего MCP API нужно закрыть [задачу SSM2-01](ROADMAP.md#ssm2-01-independent-address-validation) по проверке адресов перед отправкой.
 

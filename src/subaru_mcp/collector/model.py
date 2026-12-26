@@ -81,3 +81,14 @@ class RuntimeConfigurationSnapshot:
     revision: int
     tasks: tuple[PollingTask, ...]
     pending: bool
+
+
+@dataclass(frozen=True)
+class AppliedPollingRevision:
+    """An effective profile change observed before another poll is selected."""
+
+    session_id: str
+    revision: int
+    effective_from_sequence: int
+    applied_monotonic_ns: int
+    tasks: tuple[PollingTask, ...]

@@ -1,6 +1,6 @@
 # Дорожная карта
 
-**05.6.7 Telemetry Record Publication прошёл финальную программную проверку на Windows.** Полная регрессия — 2300 тестов. Следующий этап — 05.6.8 Collector Integration & Final QA. Результаты приёмки относятся к локальному симулятору. [Отчёт 05.6.7](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
+**05.8 SQLite Persistence прошёл Final QA на Windows.** Полная регрессия — 2434 теста. Проверки выполнены на временных файлах и локальном TCP-симуляторе. Следующий этап — 05.9 Integration & Final QA. [Контракт SQLite v1](docs/specs/sqlite-persistence.md).
 
 | Этап | Результат | Условие перехода | Статус |
 |---|---|---|---|
@@ -9,7 +9,7 @@
 | 2 | ELM driver + simulator | Тесты prompt, echo, error, malformed, oversize, timeout, serialization, forbidden commands | ✅ Завершён |
 | 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | ПО готово, аппаратная проверка отложена |
 | 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, открыта [SSM2-01](#ssm2-01-independent-address-validation) |
-| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | 🔄 В работе, завершён 05.6.7 |
+| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | 🔄 В работе, пройден Final QA 05.8 |
 | 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | ⏳ Ожидает |
 | 7 | P0304 | Отчёт с наблюдениями, неопределённостью и планом механической проверки | ⏳ Ожидает |
 
@@ -370,12 +370,12 @@ Limitations:
 - [x] 05.3 — Capability Discovery & Parameter Resolution
 - [x] 05.4 — Telemetry Sample Model & Timestamping
 - [x] 05.5 — Priority Polling Scheduler
-- [ ] 05.6 — Telemetry Collector & Session Management (05.6.1–05.6.7 complete, 05.6.8 next)
-- [ ] 05.7 — Ring Buffer & Diagnostic Triggers
-- [ ] 05.8 — SQLite Persistence
+- [x] 05.6 — Telemetry Collector & Session Management
+- [x] 05.7 — Ring Buffer & Diagnostic Triggers
+- [x] 05.8 — SQLite Persistence
 - [ ] 05.9 — Integration & Final QA
 
-The regression suite grew from 810 passing tests at 05.1 to 2300 at 05.6.7.
+The regression suite grew from 810 passing tests at 05.1 to 2434 at 05.8.
 
 ### Sprint 04.6.3.2 — Diagnostic Scenarios
 
@@ -576,7 +576,7 @@ Sprint 05.4.2 completed:
 - [x] 05.6.5 Error Handling & Cancellation
 - [x] 05.6.6 Runtime Polling Configuration
 - [x] 05.6.7 Telemetry Record Publication
-- [ ] 05.6.8 Integration & Final QA
+- [x] 05.6.8 Integration & Final QA
 
 #### 05.6.4 — Async Telemetry Collection Loop
 
@@ -701,9 +701,20 @@ Hardware compatibility remains unverified. Complete [SSM2-01](#ssm2-01-independe
 before hardware tests or external MCP access. [Publication contract](docs/specs/telemetry-record-publication.md) ·
 [Final QA report](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
 
-#### 05.6.8 Collector Integration & Final QA — PENDING
+#### 05.6.8 Collector Integration & Final QA — SOFTWARE COMPLETE
 
-- [ ] End-to-end collector acceptance and full regression
+- [x] [End-to-end collector acceptance](tests/integration/test_collector_integration_final.py) and full regression
+
+### Sprint 05.7 — Ring Buffer & Diagnostic Triggers
+
+- [x] [DiagnosticCapture](src/subaru_mcp/telemetry/capture.py) retains bounded history and threshold events, including partial windows at session end.
+
+### Sprint 05.8 — SQLite Persistence
+
+- [x] [SQLite v1](docs/specs/sqlite-persistence.md) stores sessions, effective profiles, polls and event windows.
+- [x] [File-backed tests](tests/integration/test_sqlite_persistence.py) cover transactions, reopening and CSV export.
+- [x] [Recording tests](tests/integration/test_sqlite_recording_tcp.py) cover cancellation, backpressure and three loopback transports.
+- [x] Windows Final QA — 50 SQLite cases and 2384 existing tests passed.
 
 ## Технический долг
 

@@ -5,7 +5,11 @@ from collections.abc import Awaitable, Callable
 
 from subaru_mcp.collector.executor import DiagnosticReadingExecutor
 from subaru_mcp.collector.failure import can_continue
-from subaru_mcp.collector.model import RuntimeConfigurationSnapshot, SessionConfig
+from subaru_mcp.collector.model import (
+    AppliedPollingRevision,
+    RuntimeConfigurationSnapshot,
+    SessionConfig,
+)
 from subaru_mcp.collector.waiter import AsyncioCollectionWaiter, CollectionWaiter
 from subaru_mcp.registry.model import Protocol
 from subaru_mcp.registry.resolved_catalog import ResolvedParameterCatalog
@@ -29,6 +33,8 @@ class TelemetryCollectionLoop:
         *,
         waiter: CollectionWaiter | None = None,
         catalog: ResolvedParameterCatalog | None = None,
+        on_profile_applied: Callable[[AppliedPollingRevision], Awaitable[None]]
+        | None = None,
     ) -> None:
         if not isinstance(config, SessionConfig):
             raise ValueError("Invalid session configuration")  # noqa: TRY004
@@ -42,6 +48,8 @@ class TelemetryCollectionLoop:
             raise ValueError("Executor configuration or clock mismatch")
         if waiter is not None and not callable(getattr(waiter, "wait", None)):
             raise ValueError("Invalid waiter")
+        if on_profile_applied is not None and not callable(on_profile_applied):
+            raise ValueError("Invalid profile observer")
         if catalog is None:
             # Keep the legacy validation path for callers without a catalog.
             select_next(tasks, now_ns=0)
@@ -62,6 +70,7 @@ class TelemetryCollectionLoop:
         self._started = False
         self._next_sequence = 0
         self._catalog = catalog
+        self._on_profile_applied = on_profile_applied
         self._revision = 0
         self._pending: tuple[PollingOverride, ...] | None = None
         self._active = False
@@ -148,9 +157,9 @@ class TelemetryCollectionLoop:
         self._pending = overrides
         self._wake_event.set()
 
-    def _apply_pending(self, now_ns: int) -> None:
+    def _apply_pending(self, now_ns: int) -> bool:
         if self._pending is None:
-            return
+            return False
         assert self._catalog is not None
         candidate = reconfigure_schedule(
             self._tasks,
@@ -159,10 +168,12 @@ class TelemetryCollectionLoop:
             protocol=self._config.protocol,
             now_ns=now_ns,
         )
-        if candidate != self._tasks:
+        changed = candidate != self._tasks
+        if changed:
             self._tasks = candidate
             self._revision += 1
         self._pending = None
+        return changed
 
     async def _run_loop(self, step: Callable[[PollingTask], Awaitable[None]]) -> None:
         self._started = True
@@ -170,9 +181,20 @@ class TelemetryCollectionLoop:
         try:
             while not self._stop_requested:
                 # The previous read, record commit, callback and failure policy
-                # have completed. No await until selection or waiting.
+                # have completed before the effective profile can change.
                 now_ns = self._clock.monotonic_ns()
-                self._apply_pending(now_ns)
+                if self._apply_pending(now_ns) and self._on_profile_applied is not None:
+                    await self._on_profile_applied(
+                        AppliedPollingRevision(
+                            self._config.session_id,
+                            self._revision,
+                            self._next_sequence,
+                            now_ns,
+                            self._tasks,
+                        )
+                    )
+                    # The observer may have yielded to stop or a new update.
+                    continue
                 self._wake_event.clear()
                 task = select_next_fair(
                     self._tasks, now_ns=now_ns, policy=self._config.aging_policy
