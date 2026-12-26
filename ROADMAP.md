@@ -1,6 +1,6 @@
 # Дорожная карта
 
-**05.8 SQLite Persistence прошёл Final QA на Windows.** Полная регрессия — 2434 теста. Проверки выполнены на временных файлах и локальном TCP-симуляторе. Следующий этап — 05.9 Integration & Final QA. [Контракт SQLite v1](docs/specs/sqlite-persistence.md).
+**05.9 Integration & Final QA завершает программную проверку этапа 05.** На Windows прошли 2442 теста с локальным TCP-симулятором и временными базами SQLite. Далее по плану — этап 06, MCP и Replay. До внешнего MCP и аппаратных испытаний требуется закрыть [SSM2-01](#ssm2-01-independent-address-validation).
 
 | Этап | Результат | Условие перехода | Статус |
 |---|---|---|---|
@@ -9,7 +9,7 @@
 | 2 | ELM driver + simulator | Тесты prompt, echo, error, malformed, oversize, timeout, serialization, forbidden commands | ✅ Завершён |
 | 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | ПО готово, аппаратная проверка отложена |
 | 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, открыта [SSM2-01](#ssm2-01-independent-address-validation) |
-| 5 | Registry и telemetry | Измерена частота, проверены timestamps, scheduler, bounded queue, triggers, SQLite | 🔄 В работе, пройден Final QA 05.8 |
+| 5 | Registry и telemetry | Частота в виртуальном времени, timestamps, scheduler, ограничение очереди, triggers, SQLite | ✅ Программная проверка завершена |
 | 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | ⏳ Ожидает |
 | 7 | P0304 | Отчёт с наблюдениями, неопределённостью и планом механической проверки | ⏳ Ожидает |
 
@@ -373,9 +373,9 @@ Limitations:
 - [x] 05.6 — Telemetry Collector & Session Management
 - [x] 05.7 — Ring Buffer & Diagnostic Triggers
 - [x] 05.8 — SQLite Persistence
-- [ ] 05.9 — Integration & Final QA
+- [x] 05.9 — Integration & Final QA
 
-The regression suite grew from 810 passing tests at 05.1 to 2434 at 05.8.
+The regression suite grew from 810 passing tests at 05.1 to 2442 at 05.9.
 
 ### Sprint 04.6.3.2 — Diagnostic Scenarios
 
@@ -699,7 +699,7 @@ owner authorizes it.
 
 Hardware compatibility remains unverified. Complete [SSM2-01](#ssm2-01-independent-address-validation)
 before hardware tests or external MCP access. [Publication contract](docs/specs/telemetry-record-publication.md) ·
-[Final QA report](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
+[TCP acceptance tests](tests/integration/test_telemetry_record_publication_tcp.py).
 
 #### 05.6.8 Collector Integration & Final QA — SOFTWARE COMPLETE
 
@@ -715,6 +715,20 @@ before hardware tests or external MCP access. [Publication contract](docs/specs/
 - [x] [File-backed tests](tests/integration/test_sqlite_persistence.py) cover transactions, reopening and CSV export.
 - [x] [Recording tests](tests/integration/test_sqlite_recording_tcp.py) cover cancellation, backpressure and three loopback transports.
 - [x] Windows Final QA — 50 SQLite cases and 2384 existing tests passed.
+
+### Sprint 05.9 — Integration & Final QA
+
+[Eight integration cases](tests/integration/test_sprint_05_integration_final.py) cover overload and recovery on three transports, a trigger window spanning two profile revisions with a missing reading, and four session pairs sharing a database after fresh capability discovery. Each case compares published records with reopened SQLite data and CSV.
+
+The overload scenario uses 620 ms of virtual time per transport. Rates count completed requests over this window. All seven requests succeeded. Latencies use nearest-rank percentiles. Age is measured from the last successful completion to the end of the window.
+
+| OBD / SSM | Samples | Hz | p50 / p95 (ms) | Skipped periods | Age (ms) |
+|---|---:|---:|---:|---:|---:|
+| rpm / c4 | 3 | 4.839 | 10 / 150 | 1 | 10 |
+| load / c3 | 3 | 4.839 | 10 / 150 | 1 | 0 |
+| coolant / c2 | 1 | 1.613 | 150 / 150 | 0 | 170 |
+
+These figures describe the deterministic simulator trace. Physical adapter throughput remains unverified.
 
 ## Технический долг
 

@@ -27,8 +27,18 @@ build/
 dist/
 *.egg-info/
 
-/subaru-mcp-docs-*.zip
+# Local sprint notes and reports in the repository root
+/APPLY-*.md
+/PROJECT-STATUS.md
+/SUBARU-PROJECT-HANDOFF*.md
+/*-SDD-DRAFT.md
+/*-RED-REPORT.md
+/*-FINAL-REPORT.md
 
+# Local project archives
+/subaru-mcp-current.zip
+/subaru-mcp-docs.zip
+/subaru-mcp-docs-*.zip
 /subaru-mcp-sprint*.zip
 /subaru-mcp-references.zip
 Archiv/

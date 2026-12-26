@@ -6,7 +6,9 @@
 
 ## Состояние проекта
 
-**Sprint 05.8 SQLite Persistence прошёл Final QA на Windows.** Прошли 2434 теста, включая 50 проверок SQLite. Сценарии с локальным TCP-симулятором охватывают OBD-II CAN, SSM2 CAN и SSM2 K-Line. Следующий этап — 05.9 Integration & Final QA.
+**Этап 05 Registry и telemetry прошёл программную проверку на Windows.** В Sprint 05.9 прошли 2442 теста. Восемь новых сценариев проверяют путь от определения возможностей до повторного открытия SQLite и экспорта CSV для OBD-II CAN, SSM2 CAN и SSM2 K-Line. [Интеграционные тесты](tests/integration/test_sprint_05_integration_final.py).
+
+В тестах перегрузки время задаёт ManualClock. За 620 мс виртуального времени сборщик выполнил семь опросов трёх параметров. Два пропущенных периода расписания не привели к разрывам последовательности записей. [Условия измерения](ROADMAP.md#sprint-059--integration--final-qa).
 
 Сборщик может сохранять сессии, применённые профили, результаты опросов и диагностические окна в локальную базу. Для выгрузки одной сессии в CSV нужен её идентификатор. [Подключение записи, чтение и экспорт](docs/specs/sqlite-persistence.md).
 
@@ -782,4 +784,4 @@ eight publication unit cases and six TCP acceptance cases. The TCP cases
 cover continuation and graceful stop with publication paused on OBD-II CAN,
 SSM2 CAN and SSM2 K-Line. Hardware compatibility remains unverified.
 [Publication contract](docs/specs/telemetry-record-publication.md) ·
-[Final QA report](TELEMETRY-PUBLICATION-FINAL-REPORT.md).
+[TCP acceptance tests](tests/integration/test_telemetry_record_publication_tcp.py).
