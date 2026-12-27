@@ -1,7 +1,7 @@
 # Telemetry clock (Sprint 05.4.2)
 
 - CLK-001: Clock is a structural protocol exposing utc_now and monotonic_ns.
-- CLK-002: SystemClock uses datetime.now(UTC) and time.monotonic_ns.
+- CLK-002: SystemClock uses datetime.now(UTC) for UTC timestamps and time.perf_counter_ns() for monotonic integer nanoseconds. On supported targets the performance counter must be monotonic and its reported resolution must be positive and at most 0.001 seconds. Changed in Sprint 06.5.1 for D-06.5-1; before, the source was time.monotonic_ns().
 - CLK-003: UTC values must be datetime with zero UTC offset; naive and nonzero offsets are invalid.
 - CLK-004: Monotonic values are exact nonnegative integers (not bool).
 - CLK-005: ManualClock starts at supplied UTC and monotonic values, independently.
@@ -26,3 +26,8 @@
 - Invalid or backward finish monotonic values are rejected before reading UTC. Idle time between separately timed requests is excluded.
 - ManualClock is intended for single-owner deterministic use, not concurrent thread-safe access. Host timestamps are sequential observations, not an atomic clock pair or ECU timestamps.
 - Additional QA covers large integer precision, calendar rollover, overflow, remainder handling, immutability, read ordering and OBD sample compatibility.
+- SystemClock source check (Sprint 06.5.1): time.get_clock_info("perf_counter") must report monotonic True and 0 < resolution <= 0.001 seconds; exactly 0.001 is allowed. A contract test verifies this on each supported target. The reported resolution does not guarantee absolute accuracy, operating-system latency or polling rate.
+- The source is read directly in every call: no version switch, fallback, per-call source check or new startup failure mode. On Windows with Python 3.12 time.monotonic_ns() is GetTickCount64 with 15.625 ms steps, which recorded short requests as zero latency.
+- Start and finish of a request are read on this one scale and their difference is exact in integer nanoseconds. The counter epoch is not portable time. Absolute readings of different sources or of different runs are never compared; waits receive durations only.
+- A zero latency from two identical readings is allowed. No minimum latency, rounding, artificial tick increment or comparison with UTC is introduced, and no request is required to last at least one millisecond.
+- Monotonic values archived before the change are not recalculated.

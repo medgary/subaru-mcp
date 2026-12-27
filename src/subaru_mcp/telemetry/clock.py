@@ -27,7 +27,7 @@ class SystemClock:
         return datetime.now(UTC)
 
     def monotonic_ns(self) -> int:
-        return time.monotonic_ns()
+        return time.perf_counter_ns()
 
 
 class ManualClock:
