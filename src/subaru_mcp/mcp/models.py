@@ -3,9 +3,17 @@
 from typing import Annotated, Any, Literal
 
 from mcp.types import Tool
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 from pydantic.json_schema import SkipJsonSchema
 
+from subaru_mcp.registry.capability import ReasonCode
 from subaru_mcp.storage._records import ArchiveStatus
 from subaru_mcp.telemetry.capture import CloseReason
 from subaru_mcp.telemetry.quality import DataQuality, FailureKind
@@ -24,6 +32,94 @@ SessionId = Annotated[str, Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$")]
 
 class Model(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+
+
+# ---------------------------------------------------------------------------
+# Shared types used by both standard and extended models
+# ---------------------------------------------------------------------------
+
+
+class Limits(Model):
+    page: int = 100
+    stats: int = 10000
+    profile: int = 32
+    overrides: int = 32
+    min_hz: float = 0.1
+    max_hz: int = 20
+    total_hz: int = 50
+    message_bytes: int = 262144
+
+
+class Parameter(Model):
+    parameter_id: Name
+    unit: str | None
+    status: Literal["supported", "unsupported", "unknown", "historical"]
+
+
+# ---------------------------------------------------------------------------
+# Diagnostic metadata (Sprint 08) — separate models to preserve old schemas
+# ---------------------------------------------------------------------------
+
+
+class ActiveTask(Model):
+    """One active polling task with exactly four fields."""
+
+    parameter_id: Name
+    target_hz: Annotated[float, Field(ge=0.1, le=20)]
+    interval_ns: Annotated[str, Field(pattern=r"^[1-9][0-9]{0,18}$")]
+    priority: Literal["low", "normal", "high", "critical"]
+
+
+class ExtendedParameter(Parameter):
+    reason_code: ReasonCode
+
+
+class ExtendedCapabilities(Model):
+    """Extended capabilities with reason_code for each parameter."""
+
+    mode: Literal["replay", "simulator"]
+    discovered: bool
+    operations: list[str]
+    parameters: list[ExtendedParameter]
+    limits: Limits
+    archive_status: ArchiveStatus | None
+
+
+class Status(Model):
+    session_id: SessionId | None
+    protocol: Literal["obd", "ssm"] | None
+    state: Literal[
+        "idle",
+        "starting",
+        "running",
+        "stopping",
+        "stopped",
+        "failed",
+        "open",
+        "incomplete",
+    ]
+    revision: Index | None
+    pending: bool
+    committed_revision: Index | None
+    committed_polls: Index
+    archive_status: ArchiveStatus | None
+
+
+class ExtendedStatus(Status):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "if": {"properties": {"state": {"const": "running"}}},
+            "then": {"properties": {"active_tasks": {"type": "array"}}},
+            "else": {"properties": {"active_tasks": {"type": "null"}}},
+        }
+    )
+    active_tasks: list[ActiveTask] | None = Field(max_length=32)
+
+    @model_validator(mode="after")
+    def _running_requires_tasks(self) -> "ExtendedStatus":
+        if (self.state == "running") != (self.active_tasks is not None):
+            raise ValueError("active_tasks must be a list exactly when running")
+        return self
 
 
 class Start(Model):
@@ -78,49 +174,12 @@ class Stats(Session):
     to_sequence: Index
 
 
-class Parameter(Model):
-    parameter_id: Name
-    unit: str | None
-    status: Literal["supported", "unsupported", "unknown", "historical"]
-
-
-class Limits(Model):
-    page: int = 100
-    stats: int = 10000
-    profile: int = 32
-    overrides: int = 32
-    min_hz: float = 0.1
-    max_hz: int = 20
-    total_hz: int = 50
-    message_bytes: int = 262144
-
-
 class Capabilities(Model):
     mode: Literal["replay", "simulator"]
     discovered: bool
     operations: list[str]
     parameters: list[Parameter]
     limits: Limits
-    archive_status: ArchiveStatus | None
-
-
-class Status(Model):
-    session_id: SessionId | None
-    protocol: Literal["obd", "ssm"] | None
-    state: Literal[
-        "idle",
-        "starting",
-        "running",
-        "stopping",
-        "stopped",
-        "failed",
-        "open",
-        "incomplete",
-    ]
-    revision: Index | None
-    pending: bool
-    committed_revision: Index | None
-    committed_polls: Index
     archive_status: ArchiveStatus | None
 
 
@@ -264,8 +323,18 @@ TOOLS: dict[str, tuple[str, type[Model], type[Model], str]] = {
 }
 
 
-def describe(name: str) -> dict[str, Any]:
-    _, request, response, description = TOOLS[name]
+def response_model(name: str, diagnostic_metadata: bool) -> type[Model]:
+    if diagnostic_metadata:
+        if name == "get_status":
+            return ExtendedStatus
+        if name == "get_capabilities":
+            return ExtendedCapabilities
+    return TOOLS[name][2]
+
+
+def describe(name: str, *, diagnostic_metadata: bool = False) -> dict[str, Any]:
+    _, request, _, description = TOOLS[name]
+    response = response_model(name, diagnostic_metadata)
     return Tool(
         name=name,
         description=description,

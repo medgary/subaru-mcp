@@ -163,7 +163,11 @@ class Endpoint:
         if method == "tools/list":
             if args.keys() - {"_meta"}:
                 return _error(key, -32602, "Invalid params")
-            return _response(key, {"tools": [describe(n) for n in self.app.names]})
+            tools = [
+                describe(n, diagnostic_metadata=self.app.diagnostic_metadata)
+                for n in self.app.names
+            ]
+            return _response(key, {"tools": tools})
         if method != "tools/call":
             return _error(key, -32601, "Method not found")
         name = args.get("name")

@@ -66,4 +66,32 @@ SQLite последняя подтверждённая часть может о�
 `incomplete` или `open`. Для её анализа требуется явное локальное
 разрешение Replay. Автоматического перезапуска нет.
 
+## Диагностические метаданные (Sprint 08.1)
+
+Оба метода проверяют право `read` внутри `RecordingService`. Чтение не запускает
+сбор и не выполняет дополнительных запросов к симулятору или SQLite.
+
+- `get_status_and_tasks()` возвращает статус и неизменяемый кортеж снимков
+  `ActiveTaskSnapshot` в порядке ID. Вне `running` вместо кортежа возвращается
+  `None`. В сервисе `interval_ns` целочисленный, в MCP он передаётся десятичной строкой.
+- `get_extended_parameters()` возвращает признак готовности каталога и список
+  кортежей `(id, unit, status, reason_code)`. До discovery используется
+  `not_discovered`. Если у записи готового каталога нет структурированного кода,
+  используется `reason_unavailable`. Свободный текст причины клиенту не передаётся.
+
+`RecordingRun.status_and_config()` получает конфигурацию один раз. При
+`pending=true` видны действующая ревизия и её задачи. Принятие заявки
+ещё не означает её применения. После применения задачи меняются вместе с
+`revision`, а `committed_revision` может отставать до фиксации в SQLite.
+Отключение всех задач оставляет пустой кортеж и сохраняет каталог.
+Повтор той же конфигурации не повышает ревизию.
+
 [Интеграционные проверки A11–A15](../../tests/integration/test_recording_service.py)
+
+Проверки охватывают [контракт и права M01–M04](../../tests/integration/test_mcp_metadata_01_04.py),
+[причины M05–M07](../../tests/integration/test_mcp_metadata_05_07.py),
+[резолверы](../../tests/unit/test_mcp_metadata_reason_code.py),
+[снимок и границы схемы](../../tests/unit/test_mcp_metadata_snapshot_service.py),
+[переходы M08–M13](../../tests/integration/test_mcp_metadata_08_13.py)
+и [размер сообщений и Replay M14–M15](../../tests/integration/test_mcp_metadata_14_16.py).
+M16 подтверждается полным Quality Gate.

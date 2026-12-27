@@ -9,6 +9,8 @@ from typing import Self
 
 from subaru_mcp.recording._run import RecordingRun, RecordingStatus
 from subaru_mcp.recording._simulator import MAX_TASKS, SimulatorProfile, check_rates
+from subaru_mcp.registry.capability import ReasonCode
+from subaru_mcp.registry.model import Priority
 from subaru_mcp.replay import ReplaySession
 from subaru_mcp.replay._stats import Statistics
 from subaru_mcp.replay.session import EventView, Page, SampleView
@@ -28,6 +30,14 @@ class BusyError(RuntimeError):
 class Admission:
     accepted: bool
     revision: int
+
+
+@dataclass(frozen=True)
+class ActiveTaskSnapshot:
+    parameter_id: str
+    target_hz: float
+    interval_ns: int
+    priority: Priority
 
 
 class RecordingService:
@@ -75,18 +85,59 @@ class RecordingService:
             raise ValueError("wrong_session")
         return self._run
 
+    def get_status_and_tasks(
+        self,
+    ) -> tuple[RecordingStatus, tuple[ActiveTaskSnapshot, ...] | None]:
+        """Single consistent snapshot of status and active tasks.
+
+        Reads the run state and configuration exactly once via
+        RecordingRun.status_and_config().  active_tasks is None unless
+        the observed state is exactly "running".
+        """
+        self._require("read")
+        status, current = (
+            self._run.status_and_config() if self._run else (RecordingStatus(), None)
+        )
+        if status.state != "running" or current is None:
+            return status, None
+        return status, tuple(
+            ActiveTaskSnapshot(
+                task.parameter.definition.id,
+                task.parameter.definition.target_hz,
+                task.interval_ns,
+                task.parameter.definition.priority,
+            )
+            for task in sorted(current.tasks, key=lambda t: t.parameter.definition.id)
+        )
+
     async def get_status(self) -> RecordingStatus:
         self._require("read")
         return self._run.status() if self._run else RecordingStatus()
 
-    def parameter_status(self) -> tuple[bool, list[tuple[str, str, str]]]:
+    def get_extended_parameters(
+        self,
+    ) -> tuple[bool, list[tuple[str, str, str, ReasonCode]]]:
+        """Return extended parameter info with reason_code.
+
+        Returns (discovered, [(id, unit, status, reason_code), ...]).
+        """
         self._require("read")
         assert self._profile is not None
         catalog = self._run.catalog if self._run else None
-        return catalog is not None, [
-            (p.id, p.unit, catalog.get(p.id).status.value if catalog else "unknown")
-            for p in self._profile.registry.for_protocol(self._profile.protocol)
-        ]
+        entries: list[tuple[str, str, str, ReasonCode]] = []
+        for p in self._profile.registry.for_protocol(self._profile.protocol):
+            if catalog is None:
+                entries.append((p.id, p.unit, "unknown", ReasonCode.NOT_DISCOVERED))
+            else:
+                resolved = catalog.get(p.id)
+                entries.append(
+                    (p.id, p.unit, resolved.status.value, resolved.reason_code)
+                )
+        return catalog is not None, entries
+
+    def parameter_status(self) -> tuple[bool, list[tuple[str, str, str]]]:
+        discovered, entries = self.get_extended_parameters()
+        return discovered, [(name, unit, status) for name, unit, status, _ in entries]
 
     def control_result(self, session_id: str) -> tuple[str, str | None]:
         self._require("control")

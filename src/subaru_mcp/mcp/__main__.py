@@ -85,6 +85,11 @@ async def main() -> None:
     parser.add_argument("--allow-incomplete", action="store_true")
     parser.add_argument("--simulator", choices=["obd-can", "ssm-can", "ssm-kline"])
     parser.add_argument("--allow")
+    parser.add_argument(
+        "--diagnostic-metadata",
+        action="store_true",
+        help="Enable extended MCP responses with reason_code and active_tasks.",
+    )
     args = parser.parse_args()
     if args.simulator:
         if args.session is not None or args.allow_incomplete or not args.allow:
@@ -94,9 +99,15 @@ async def main() -> None:
             args.archive, profile=simulator(args.simulator), permissions=rights
         ) as recorder:
             await serve(
-                Application(recorder, rights), sys.stdin.buffer, sys.stdout.buffer
+                Application(
+                    recorder, rights, diagnostic_metadata=args.diagnostic_metadata
+                ),
+                sys.stdin.buffer,
+                sys.stdout.buffer,
             )
     else:
+        if args.diagnostic_metadata:
+            parser.error("diagnostic-metadata requires simulator")
         if not args.session or args.allow is not None:
             parser.error("replay")
         with ReplaySession(

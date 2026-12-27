@@ -8,7 +8,11 @@ from pathlib import Path
 from uuid import uuid4
 
 from subaru_mcp.collector.loop import TelemetryCollectionLoop
-from subaru_mcp.collector.model import SessionConfig, SessionState
+from subaru_mcp.collector.model import (
+    RuntimeConfigurationSnapshot,
+    SessionConfig,
+    SessionState,
+)
 from subaru_mcp.collector.owner import DiagnosticSessionOwner
 from subaru_mcp.recording._simulator import SimulatorProfile, discover
 from subaru_mcp.registry.model import Protocol
@@ -62,7 +66,10 @@ class RecordingRun:
         self.finished = False
         self.error: Exception | None = None
 
-    def status(self) -> RecordingStatus:
+    def status_and_config(
+        self,
+    ) -> tuple[RecordingStatus, RuntimeConfigurationSnapshot | None]:
+        """Single consistent read of status and configuration snapshot."""
         current = self.owner.configuration_snapshot() if self.owner else None
         if self.finished:
             state = "failed" if self.error else "stopped"
@@ -74,17 +81,23 @@ class RecordingRun:
             state = "stopping"
         else:
             state = "running" if self.started else "starting"
-        return RecordingStatus(
-            self.config.session_id,
-            self.config.protocol,
-            state,
-            current.revision if current and self.started else None,
-            current.pending if current else False,
-            self.recorder.committed_revision,
-            self.recorder.committed_polls,
-            self.recorder.archive_status,
-            type(self.error).__name__ if self.error else None,
+        return (
+            RecordingStatus(
+                self.config.session_id,
+                self.config.protocol,
+                state,
+                current.revision if current and self.started else None,
+                current.pending if current else False,
+                self.recorder.committed_revision,
+                self.recorder.committed_polls,
+                self.recorder.archive_status,
+                type(self.error).__name__ if self.error else None,
+            ),
+            current,
         )
+
+    def status(self) -> RecordingStatus:
+        return self.status_and_config()[0]
 
     async def _initialize(self) -> None:
         self.started = True

@@ -6,6 +6,8 @@
 
 ## Состояние проекта
 
+**Sprint 08.1 — MCP Diagnostic Metadata.** Этап принят. [Режим `--diagnostic-metadata`](docs/specs/mcp-stdio.md) добавляет `reason_code` и `active_tasks` для [локального симулятора](docs/specs/simulator-recording.md). Обычный режим и Replay сохраняют прежний контракт.
+
 **Sprint 07 — Diagnostic Capabilities Audit & Architecture Review принят.** [Аудит возможностей](docs/architecture/diagnostic-capabilities-audit.md) показывает, какие данные доступны LLM через MCP. Сейчас можно читать архив одной сессии и управлять записью на локальном симуляторе. [Обзор архитектуры агента](docs/architecture/diagnostic-agent-review.md) описывает, как установить конфигурацию автомобиля, подобрать нормативы и проверить показания до диагностических выводов. Работа с реальным ECU через MCP и аппаратная проверка остаются отдельными задачами.
 
 **Sprint 06.5 принят и закоммичен (`77e95dd`).** [Сквозной тест](tests/integration/test_sprint_06_integration_final.py) для OBD-II CAN, SSM2 CAN и SSM2 K-Line выполняет start → configure → stop через stdio, затем новый процесс Replay сверяет ревизии, измерения, окна и статистику с SQLite. Синтетический архив проверяет непустые ошибки двух видов и окна. На момент приёмки на Windows прошли 2588 тестов полного прогона на Python 3.13.2 и на Python 3.12.12.

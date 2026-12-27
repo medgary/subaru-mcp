@@ -1,6 +1,10 @@
 """Pure SSM capability resolution."""
 
-from subaru_mcp.registry.capability import CapabilityStatus, ResolvedParameter
+from subaru_mcp.registry.capability import (
+    CapabilityStatus,
+    ReasonCode,
+    ResolvedParameter,
+)
 from subaru_mcp.registry.model import ParameterDefinition, Protocol
 from subaru_mcp.ssm.codec import EcuIdentity
 
@@ -17,7 +21,10 @@ def resolve_ssm(
         raise ValueError("Expected an SSM parameter with capability metadata")
     if identity is None:
         return ResolvedParameter(
-            definition, CapabilityStatus.UNKNOWN, "ECU identity unavailable"
+            definition,
+            CapabilityStatus.UNKNOWN,
+            "ECU identity unavailable",
+            ReasonCode.IDENTITY_UNAVAILABLE,
         )
     if not isinstance(identity, EcuIdentity):
         raise ValueError("Invalid ECU identity")  # noqa: TRY004
@@ -28,12 +35,21 @@ def resolve_ssm(
     label = f"Capability {capability.byte_index}:{capability.bit}"
     if index >= len(capabilities):
         return ResolvedParameter(
-            definition, CapabilityStatus.UNKNOWN, f"{label}: byte unavailable"
+            definition,
+            CapabilityStatus.UNKNOWN,
+            f"{label}: byte unavailable",
+            ReasonCode.CAPABILITY_BYTE_UNAVAILABLE,
         )
     if capabilities[index] & (1 << capability.bit):
         return ResolvedParameter(
-            definition, CapabilityStatus.SUPPORTED, f"{label}: bit set"
+            definition,
+            CapabilityStatus.SUPPORTED,
+            f"{label}: bit set",
+            ReasonCode.BIT_SET,
         )
     return ResolvedParameter(
-        definition, CapabilityStatus.UNSUPPORTED, f"{label}: bit clear"
+        definition,
+        CapabilityStatus.UNSUPPORTED,
+        f"{label}: bit clear",
+        ReasonCode.BIT_CLEAR,
     )

@@ -104,9 +104,17 @@ def statistics(data: Statistics) -> m.Statistics:
 
 class Application:
     def __init__(
-        self, source: ReplaySession | RecordingService, rights: frozenset[str]
+        self,
+        source: ReplaySession | RecordingService,
+        rights: frozenset[str],
+        *,
+        diagnostic_metadata: bool = False,
     ) -> None:
         self.source = source
+        # Replay never supports diagnostic metadata — force flag off
+        self.diagnostic_metadata = diagnostic_metadata and not isinstance(
+            source, ReplaySession
+        )
         self.public_id: str | None = None
         if isinstance(source, ReplaySession):
             rights = rights & {"read"}
@@ -139,8 +147,26 @@ class Application:
                     "archive_status": info.archive_status,
                 }
             )
-        status = await self.source.get_status()
-        return m.Status.model_validate(
+        extra: dict[str, object] = {}
+        if self.diagnostic_metadata:
+            status, tasks = self.source.get_status_and_tasks()
+            extra["active_tasks"] = (
+                None
+                if tasks is None
+                else [
+                    {
+                        "parameter_id": t.parameter_id,
+                        "target_hz": t.target_hz,
+                        "interval_ns": str(t.interval_ns),
+                        "priority": t.priority.value,
+                    }
+                    for t in tasks
+                ]
+            )
+        else:
+            status = await self.source.get_status()
+        model = m.ExtendedStatus if self.diagnostic_metadata else m.Status
+        return model.model_validate(
             {
                 "session_id": status.session_id,
                 "protocol": status.protocol.value if status.protocol else None,
@@ -150,6 +176,7 @@ class Application:
                 "committed_revision": decimal(status.committed_revision),
                 "committed_polls": str(status.committed_polls),
                 "archive_status": status.archive_status,
+                **extra,
             }
         )
 
@@ -181,18 +208,46 @@ class Application:
             archive_status=archive,
         )
 
+    async def _extended_capabilities(self) -> m.ExtendedCapabilities:
+        """Extended capabilities with reason_code for each parameter — RecordingService only."""
+        assert isinstance(self.source, RecordingService)
+        discovered, entries = self.source.get_extended_parameters()
+        params = [
+            m.ExtendedParameter.model_validate(
+                {
+                    "parameter_id": name,
+                    "unit": unit(label),
+                    "status": status,
+                    "reason_code": reason_code,
+                }
+            )
+            for name, label, status, reason_code in entries
+        ]
+        archive = (await self.source.get_status()).archive_status
+        return m.ExtendedCapabilities(
+            mode="simulator",
+            operations=list(self.names),
+            limits=m.Limits(),
+            parameters=params,
+            discovered=discovered,
+            archive_status=archive,
+        )
+
     async def call(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name not in self.names:
             raise PermissionError("forbidden")
-        _, request, response, _ = m.TOOLS[name]
+        _, request, _, _ = m.TOOLS[name]
         data = request.model_validate(arguments)
         result = await self._dispatch(name, data)
+        response = m.response_model(name, self.diagnostic_metadata)
         return response.model_validate(result).model_dump(mode="json")
 
     async def _dispatch(self, name: str, data: m.Model) -> m.Model:
         if name == "get_status":
             return await self._status()
         if name == "get_capabilities":
+            if self.diagnostic_metadata and isinstance(self.source, RecordingService):
+                return await self._extended_capabilities()
             return await self._capabilities()
         source = self.source
         if isinstance(source, RecordingService):
