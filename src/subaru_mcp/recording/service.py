@@ -79,6 +79,20 @@ class RecordingService:
         self._require("read")
         return self._run.status() if self._run else RecordingStatus()
 
+    def parameter_status(self) -> tuple[bool, list[tuple[str, str, str]]]:
+        self._require("read")
+        assert self._profile is not None
+        catalog = self._run.catalog if self._run else None
+        return catalog is not None, [
+            (p.id, p.unit, catalog.get(p.id).status.value if catalog else "unknown")
+            for p in self._profile.registry.for_protocol(self._profile.protocol)
+        ]
+
+    def control_result(self, session_id: str) -> tuple[str, str | None]:
+        self._require("control")
+        status = self._session(session_id).status()
+        return status.state, status.archive_status
+
     async def start_logging(self, profile_id: str) -> str:
         self._require("control")
         profile = self._profile

@@ -174,6 +174,13 @@ class ReplaySession:
     def session(self) -> ArchivedSession:
         return self._source.session
 
+    @property
+    def poll_count(self) -> int:
+        return self._source.last_sequence + 1
+
+    def profile_summary(self) -> tuple[int, tuple[tuple[str, str], ...]]:
+        return self._source.profile_summary()
+
     def steps(self) -> Iterator[ReplayStep]:
         self._source.ensure_active()
         stream = self._iterate()

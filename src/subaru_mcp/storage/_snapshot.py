@@ -46,6 +46,26 @@ class ArchiveSnapshot(SQLiteReader):
             raise sqlite3.DatabaseError("Invalid archive sequence or monotonic time")
         return int(count) - 1
 
+    def profile_summary(self) -> tuple[int, tuple[tuple[str, str], ...]]:
+        self.ensure_active()
+        key = (self.session.session_id,)
+        revision = self._db.execute(
+            "SELECT max(revision) FROM profile_revisions WHERE session_id=?", key
+        ).fetchone()[0]
+        if revision is None:
+            raise sqlite3.DatabaseError("Missing initial revision")
+        with closing(
+            self._db.execute(
+                """SELECT DISTINCT parameter_id, unit FROM profile_tasks
+               WHERE session_id=? ORDER BY parameter_id, unit LIMIT 1025""",
+                key,
+            )
+        ) as rows:
+            parameters = tuple((row[0], row[1]) for row in rows)
+        if len(parameters) > 1024:
+            raise ValueError("limit_exceeded")
+        return int(revision), parameters
+
     def polls(
         self, start: int, end: int, parameter_id: str | None, limit: int
     ) -> Iterator[ArchivedPoll]:
