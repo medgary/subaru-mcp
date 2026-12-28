@@ -6,6 +6,8 @@
 
 ## Состояние проекта
 
+**Sprint 08.3 — Simulator Scenarios принят.** При локальном запуске MCP с `--simulator` оператор может выбрать сценарий через `--scenario`, задать шаг виртуального времени на опрос через `--scenario-step` и настроить одно пороговое правило через `--trigger`. Без новых флагов сохраняется `healthy` с шагом 0. Инструменты и схемы MCP прежние. Replay отклоняет новые флаги. Подробнее в [контракте MCP](docs/specs/mcp-stdio.md) и [описании записи](docs/specs/simulator-recording.md).
+
 **Sprint 08.2 — Trigger & Failure Visibility принят.** В режиме `--diagnostic-metadata` ответ `get_status` локального симулятора содержит два новых обязательных поля. `rule_status` показывает состояние правила, а `failure_category` — категорию первичного сбоя. Оба поля допускают `null`. Строгим клиентам расширенного режима 08.1 нужно обновить выходную схему `get_status` через `tools/list`. Обычный режим и Replay сохраняют прежние схемы. Подробнее о [контракте MCP](docs/specs/mcp-stdio.md) и [проверке пустой страницы событий](docs/specs/simulator-recording.md).
 
 **Sprint 08.1 — MCP Diagnostic Metadata.** Этап принят. [Режим `--diagnostic-metadata`](docs/specs/mcp-stdio.md) добавляет `reason_code` и `active_tasks` для [локального симулятора](docs/specs/simulator-recording.md). Обычный режим и Replay сохраняют прежний контракт.

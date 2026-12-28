@@ -4,9 +4,17 @@ import argparse
 import asyncio
 import logging
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Never
 
+from subaru_mcp.mcp._scenario_options import (
+    OnceAction,
+    normalize_local_argv,
+    scenario_name,
+    scenario_step,
+    trigger_rule,
+)
 from subaru_mcp.recording import RecordingService, SimulatorProfile
 from subaru_mcp.registry.model import (
     Capability,
@@ -16,9 +24,16 @@ from subaru_mcp.registry.model import (
     Protocol,
 )
 from subaru_mcp.replay import ReplaySession
+from subaru_mcp.telemetry.capture import ThresholdRule
 
 
-def simulator(mode: str) -> SimulatorProfile:
+def simulator(
+    mode: str,
+    *,
+    scenario: str = "healthy",
+    scenario_step: int = 0,
+    trigger: ThresholdRule | None = None,
+) -> SimulatorProfile:
     if mode == "obd-can":
         protocol = Protocol.OBD
         parameters = tuple(
@@ -61,12 +76,18 @@ def simulator(mode: str) -> SimulatorProfile:
             )
             for i, address in enumerate((0xCE, 0xCF, 0xD8, 0xD9), 1)
         )
+    initial_ids = tuple(p.id for p in parameters)
+    if protocol is Protocol.SSM and scenario == "unsupported_parameter":
+        initial_ids = initial_ids[:3]
     return SimulatorProfile(
         "local",
         protocol,
         "3" if mode == "ssm-kline" else "6",
         ParameterRegistry(parameters),
-        tuple(p.id for p in parameters),
+        initial_ids,
+        rule=trigger,
+        scenario=scenario,
+        scenario_step=scenario_step,
     )
 
 
@@ -90,13 +111,52 @@ async def main() -> None:
         action="store_true",
         help="Enable extended MCP responses with reason_code and active_tasks.",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--scenario",
+        action=OnceAction,
+        type=scenario_name,
+        metavar="NAME",
+        help="Choose one named local simulator scenario.",
+    )
+    parser.add_argument(
+        "--scenario-step",
+        action=OnceAction,
+        type=scenario_step,
+        metavar="N",
+        help="Virtual seconds per poll, from 0 to 10; requires --scenario.",
+    )
+    parser.add_argument(
+        "--trigger",
+        action=OnceAction,
+        nargs=3,
+        metavar=("ID", "UNIT", "THRESHOLD"),
+        help="One inclusive local trigger rule: ID UNIT THRESHOLD.",
+    )
+    args = parser.parse_args(normalize_local_argv(sys.argv[1:]))
     if args.simulator:
         if args.session is not None or args.allow_incomplete or not args.allow:
             parser.error("simulator")
         rights = frozenset(str(args.allow).split(","))
+        explicit_scenario = args.scenario is not None
+        if args.scenario_step is not None and not explicit_scenario:
+            parser.error("scenario-step requires scenario")
+        scenario = args.scenario if explicit_scenario else "healthy"
+        step = (
+            args.scenario_step
+            if args.scenario_step is not None
+            else (1 if explicit_scenario else 0)
+        )
+        try:
+            profile = simulator(args.simulator, scenario=scenario, scenario_step=step)
+            if args.trigger is not None:
+                profile = replace(
+                    profile,
+                    rule=trigger_rule(args.trigger, profile.protocol, profile.registry),
+                )
+        except ValueError:
+            parser.error("local scenario configuration")
         async with RecordingService(
-            args.archive, profile=simulator(args.simulator), permissions=rights
+            args.archive, profile=profile, permissions=rights
         ) as recorder:
             await serve(
                 Application(
@@ -106,8 +166,13 @@ async def main() -> None:
                 sys.stdout.buffer,
             )
     else:
-        if args.diagnostic_metadata:
-            parser.error("diagnostic-metadata requires simulator")
+        if (
+            args.diagnostic_metadata
+            or args.scenario is not None
+            or args.scenario_step is not None
+            or args.trigger is not None
+        ):
+            parser.error("local options require simulator")
         if not args.session or args.allow is not None:
             parser.error("replay")
         with ReplaySession(

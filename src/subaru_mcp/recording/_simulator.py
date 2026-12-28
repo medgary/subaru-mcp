@@ -9,13 +9,14 @@ from subaru_mcp.collector.executor import DiagnosticReadingExecutor
 from subaru_mcp.collector.model import SessionConfig
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.obd.client import ObdClient
+from subaru_mcp.recording._scenario import MAX_SCENARIO_STEP, ScenarioExecutor
 from subaru_mcp.registry.model import ParameterRegistry, Protocol
 from subaru_mcp.registry.resolved_catalog import (
     ResolvedParameterCatalog,
     resolve_registry,
 )
 from subaru_mcp.scheduler.model import PollingTask, period_ns
-from subaru_mcp.simulator.diagnostic import DiagnosticScenario
+from subaru_mcp.simulator.diagnostic import DiagnosticScenario, scenario_names
 from subaru_mcp.simulator.server import SimulatorServer
 from subaru_mcp.ssm.client import SsmClient
 from subaru_mcp.ssm.factory import create_ssm_transport
@@ -37,6 +38,8 @@ class SimulatorProfile:
     initial_ids: tuple[str, ...]
     rule: ThresholdRule | None = None
     limits: CaptureLimits = _DEFAULT_LIMITS
+    scenario: str = "healthy"
+    scenario_step: int = 0
 
     def __post_init__(self) -> None:
         if (
@@ -47,6 +50,11 @@ class SimulatorProfile:
             or not isinstance(self.profile_id, str)
             or not re.fullmatch(r"[a-z][a-z0-9_]*", self.profile_id)
             or type(self.initial_ids) is not tuple
+            or type(self.scenario) is not str
+            or self.scenario not in scenario_names()
+            or (self.protocol is Protocol.OBD and self.scenario != "healthy")
+            or type(self.scenario_step) is not int
+            or not 0 <= self.scenario_step <= MAX_SCENARIO_STEP
         ):
             raise ValueError("invalid_profile")
 
@@ -91,7 +99,7 @@ async def discover(
     config: SessionConfig,
     clock: SystemClock,
 ) -> tuple[TcpTransport, DiagnosticReadingExecutor, ResolvedParameterCatalog]:
-    scenario = DiagnosticScenario("healthy", protocol=profile.code)
+    scenario = DiagnosticScenario(profile.scenario, protocol=profile.code)
     server = SimulatorServer(scenario.adapter)
     resources.push_async_callback(server.close)
     await server.start()
@@ -105,7 +113,13 @@ async def discover(
         obd = ObdClient(driver)
         evidence = await obd.discover_evidence()
         catalog = resolve_registry(profile.registry, obd_evidence=evidence)
-        executor = DiagnosticReadingExecutor(config, clock, obd_client=obd)
+        executor = ScenarioExecutor(
+            config,
+            clock,
+            scenario=scenario,
+            step=profile.scenario_step,
+            obd_client=obd,
+        )
     else:
         policy = SsmReadPolicy(profile.registry, b"SIM", b"VIRT1")
         ssm = SsmClient(
@@ -115,5 +129,11 @@ async def discover(
         catalog = resolve_registry(
             profile.registry, ssm_identity=await ssm.initialize()
         )
-        executor = DiagnosticReadingExecutor(config, clock, ssm_client=ssm)
+        executor = ScenarioExecutor(
+            config,
+            clock,
+            scenario=scenario,
+            step=profile.scenario_step,
+            ssm_client=ssm,
+        )
     return wire, executor, catalog

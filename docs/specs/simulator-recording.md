@@ -9,6 +9,11 @@ MCP-сервер. Для обычного автономного чтения и
 Передайте путь к БД, доверенный реестр, локальный профиль и явно разрешённые
 операции. По умолчанию прав нет. Профиль выбирает OBD-II CAN (код 6),
 SSM2 CAN (6) или SSM2 K-Line (3). Используется сценарий `healthy`.
+Без новых аргументов этот сценарий заморожен на шаге 0; явный выбор сценария
+и виртуального шага описан ниже в разделе Sprint 08.3. Поля `scenario` и
+`scenario_step` добавлены в конец неизменяемого `SimulatorProfile` со
+значениями по умолчанию `"healthy"` и `0`, поэтому прежние вызовы и Python API
+совместимы.
 Сервер слушает только 127.0.0.1 на порту, который назначает ОС.
 Для SSM2 проверяются синтетические идентификаторы SIM и VIRT1 и разрешения
 [SSM2-01](ssm2-client.md#sprint-061--ssm2-01).
@@ -176,3 +181,44 @@ M16 подтверждается полным Quality Gate.
 [M19](../../tests/integration/test_mcp_visibility_failures.py),
 [M20](../../tests/integration/test_mcp_visibility_compat.py) и
 [схемы](../../tests/unit/test_mcp_visibility_models.py).
+
+## Сценарии, виртуальный шаг и правило (Sprint 08.3, принят)
+
+Встроенный симулятор создаёт отдельный `DiagnosticScenario` при каждом
+`discover`, то есть для каждого нового запуска записи. `SimulatorProfile`
+получил в конец неизменяемые поля `scenario: str = "healthy"` и
+`scenario_step: int = 0`; `rule` по-прежнему одно `ThresholdRule | None`.
+Прежний вызов `SimulatorProfile("local", protocol, code, registry, ids)`
+продолжает выбирать замороженный `healthy`. Встроенный CLI MCP передаёт
+разрешённые сценарий, шаг и правило через локальные аргументы, описанные в
+[контракте MCP](mcp-stdio.md).
+
+Для сценария с поддержкой всех четырёх Roughness (`healthy`,
+`p0304_hot_load`, `intermittent_misfire`, `multiple_cylinder_misfire`) каталог,
+разрешение `SIM`/`VIRT1` и расписание создаются штатным discovery. Для
+`unsupported_parameter` профиль по-прежнему содержит четыре определения в
+реестре, но начальный набор CLI — только `roughness_1`, `roughness_2`,
+`roughness_3`. Каталог получает пару `unsupported`/`bit_clear` для №4 из
+ответа ECU, а не из имени сценария. Задача №4 не создаётся, адрес `0xD9` не
+читается, попытка включить №4 через `configure_logging` отклоняется штатным
+`invalid_profile`.
+
+Шаг задаёт продвижение сценария по общей последовательности опросов сессии.
+Для опубликованного опроса с номером `s` применяется виртуальное время
+`t = min(100, s × N)` секунд; перед первым опросом `t = 0`. Сценарий
+продвигается синхронно один раз перед допустимым чтением до `start_request`.
+При `N = 0` время заморожено. Discovery, ожидание, пустое расписание, чтение
+статуса, отклонённая заявка и смена ревизии шкалу не двигают. Смена ревизии
+не сбрасывает уже пройденную шкалу. `ScenarioExecutor` не меняет
+`SystemClock`, UTC, `monotonic_ns`, `latency_ns`, частоты и статистику.
+Состояние не хранится в архиве: оператор фиксирует сценарий и шаг в журнале
+эксперимента. Семантика окна, взведения и порога полностью остаётся в
+`DiagnosticCapture`; правило проверяет и сохраняет существующий путь 08.2.
+
+Проверки 08.3:
+[интерфейс и права](../../tests/integration/test_mcp_scenarios_cli.py),
+[шкала времени](../../tests/integration/test_mcp_scenarios_time.py),
+[правило, окно и Replay](../../tests/integration/test_mcp_scenarios_trigger.py),
+[поддержка и цилиндры](../../tests/integration/test_mcp_scenarios_support.py),
+[границы правила](../../tests/integration/test_mcp_scenarios_rules.py) и
+[Python API профиля](../../tests/unit/test_mcp_scenarios_profile.py).
