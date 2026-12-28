@@ -44,7 +44,9 @@ async def test_m01_legacy_m02_flag(tmp_path):
                 )
                 if name == "get_status":
                     assert set(result) == STATUS | (
-                        {"active_tasks"} if enabled else set()
+                        {"active_tasks", "rule_status", "failure_category"}
+                        if enabled
+                        else set()
                     )
                 else:
                     assert result["parameters"]

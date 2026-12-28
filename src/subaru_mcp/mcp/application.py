@@ -163,6 +163,8 @@ class Application:
                     for t in tasks
                 ]
             )
+            extra["rule_status"] = status.rule_status
+            extra["failure_category"] = status.failure_category
         else:
             status = await self.source.get_status()
         model = m.ExtendedStatus if self.diagnostic_metadata else m.Status

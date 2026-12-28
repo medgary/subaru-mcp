@@ -124,12 +124,24 @@ async def test_m15_stdio_archive_replay(tmp_path, mode):
         await client.ready()
         tools = await client.tools()
         assert set(tools) == READ
-        assert "reason_code" not in json.dumps(
-            tools
-        ) and "active_tasks" not in json.dumps(tools)
+        assert all(
+            key not in json.dumps(tools)
+            for key in (
+                "reason_code",
+                "active_tasks",
+                "rule_status",
+                "failure_category",
+            )
+        )
         legacy = await invoke(client, tools, "get_status")
+        assert all(
+            key not in legacy
+            for key in ("active_tasks", "rule_status", "failure_category")
+        )
         assert legacy == {
-            key: value for key, value in final.items() if key != "active_tasks"
+            key: value
+            for key, value in final.items()
+            if key not in {"active_tasks", "rule_status", "failure_category"}
         }
         caps = await invoke(client, tools, "get_capabilities")
         assert all(

@@ -1,5 +1,7 @@
 # Дорожная карта
 
+**Sprint 08.2 — Trigger & Failure Visibility завершён.** Приняты все 14 подкритериев M17–M20. В [расширенном статусе MCP](docs/specs/mcp-stdio.md) доступны состояние правила и категория первичного сбоя [локальной записи](docs/specs/simulator-recording.md). На Windows с Python 3.13.2 и 3.12.12 прошли по 2733 теста, включая 77 проверок 08.2.
+
 **Sprint 08.1 — MCP Diagnostic Metadata завершён.** Final QA принят по M01–M16. На Windows с Python 3.13.2 и 3.12.12 прошли все 2656 тестов на каждой версии, включая 65 проверок 08.1. [Диагностические метаданные](docs/specs/mcp-stdio.md) доступны для [локального симулятора](docs/specs/simulator-recording.md).
 
 **Sprint 07 — Diagnostic Capabilities Audit & Architecture Review завершён.** Владелец принял аудит по всем 20 критериям. Следующий этап требует отдельного согласования.

@@ -6,6 +6,8 @@
 
 ## Состояние проекта
 
+**Sprint 08.2 — Trigger & Failure Visibility принят.** В режиме `--diagnostic-metadata` ответ `get_status` локального симулятора содержит два новых обязательных поля. `rule_status` показывает состояние правила, а `failure_category` — категорию первичного сбоя. Оба поля допускают `null`. Строгим клиентам расширенного режима 08.1 нужно обновить выходную схему `get_status` через `tools/list`. Обычный режим и Replay сохраняют прежние схемы. Подробнее о [контракте MCP](docs/specs/mcp-stdio.md) и [проверке пустой страницы событий](docs/specs/simulator-recording.md).
+
 **Sprint 08.1 — MCP Diagnostic Metadata.** Этап принят. [Режим `--diagnostic-metadata`](docs/specs/mcp-stdio.md) добавляет `reason_code` и `active_tasks` для [локального симулятора](docs/specs/simulator-recording.md). Обычный режим и Replay сохраняют прежний контракт.
 
 **Sprint 07 — Diagnostic Capabilities Audit & Architecture Review принят.** [Аудит возможностей](docs/architecture/diagnostic-capabilities-audit.md) показывает, какие данные доступны LLM через MCP. Сейчас можно читать архив одной сессии и управлять записью на локальном симуляторе. [Обзор архитектуры агента](docs/architecture/diagnostic-agent-review.md) описывает, как установить конфигурацию автомобиля, подобрать нормативы и проверить показания до диагностических выводов. Работа с реальным ECU через MCP и аппаратная проверка остаются отдельными задачами.

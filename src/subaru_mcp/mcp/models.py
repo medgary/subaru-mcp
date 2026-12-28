@@ -13,9 +13,10 @@ from pydantic import (
 )
 from pydantic.json_schema import SkipJsonSchema
 
+from subaru_mcp.recording._metadata import FailureCategory
 from subaru_mcp.registry.capability import ReasonCode
 from subaru_mcp.storage._records import ArchiveStatus
-from subaru_mcp.telemetry.capture import CloseReason
+from subaru_mcp.telemetry.capture import CloseReason, RuleStatus
 from subaru_mcp.telemetry.quality import DataQuality, FailureKind
 
 
@@ -108,17 +109,56 @@ class Status(Model):
 class ExtendedStatus(Status):
     model_config = ConfigDict(
         json_schema_extra={
-            "if": {"properties": {"state": {"const": "running"}}},
-            "then": {"properties": {"active_tasks": {"type": "array"}}},
-            "else": {"properties": {"active_tasks": {"type": "null"}}},
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {"state": {"const": "running"}},
+                        "required": ["state"],
+                    },
+                    "then": {"properties": {"active_tasks": {"type": "array"}}},
+                    "else": {"properties": {"active_tasks": {"type": "null"}}},
+                },
+                {
+                    "if": {
+                        "properties": {"state": {"const": "running"}},
+                        "required": ["state"],
+                    },
+                    "then": {"properties": {"rule_status": {"not": {"type": "null"}}}},
+                },
+                {
+                    "if": {
+                        "properties": {"state": {"const": "idle"}},
+                        "required": ["state"],
+                    },
+                    "then": {"properties": {"rule_status": {"type": "null"}}},
+                },
+                {
+                    "if": {
+                        "properties": {"state": {"const": "failed"}},
+                        "required": ["state"],
+                    },
+                    "then": {
+                        "properties": {"failure_category": {"not": {"type": "null"}}}
+                    },
+                    "else": {"properties": {"failure_category": {"type": "null"}}},
+                },
+            ]
         }
     )
     active_tasks: list[ActiveTask] | None = Field(max_length=32)
+    rule_status: RuleStatus | None
+    failure_category: FailureCategory | None
 
     @model_validator(mode="after")
-    def _running_requires_tasks(self) -> "ExtendedStatus":
+    def _visibility_contract(self) -> "ExtendedStatus":
         if (self.state == "running") != (self.active_tasks is not None):
             raise ValueError("active_tasks must be a list exactly when running")
+        if self.state == "running" and self.rule_status is None:
+            raise ValueError("running requires rule_status")
+        if self.state == "idle" and self.rule_status is not None:
+            raise ValueError("idle must not expose a rule status")
+        if (self.state == "failed") != (self.failure_category is not None):
+            raise ValueError("failure_category must be present exactly when failed")
         return self
 
 

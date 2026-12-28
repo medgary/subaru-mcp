@@ -31,6 +31,14 @@ BASE = {
     "archive_status": "open",
 }
 SCHEMA = Draft202012Validator(ExtendedStatus.model_json_schema())
+VISIBILITY = {
+    "idle": (None, None),
+    "starting": (None, None),
+    "running": ("ready", None),
+    "stopping": ("ready", None),
+    "stopped": ("disabled", None),
+    "failed": (None, "unknown"),
+}
 
 
 @pytest.mark.parametrize(
@@ -38,7 +46,14 @@ SCHEMA = Draft202012Validator(ExtendedStatus.model_json_schema())
 )
 @pytest.mark.parametrize("tasks", [None, [], [TASK]])
 def test_m04_state_contract(state, tasks):
-    row = dict(BASE, state=state, active_tasks=tasks)
+    rule_status, failure_category = VISIBILITY[state]
+    row = dict(
+        BASE,
+        state=state,
+        active_tasks=tasks,
+        rule_status=rule_status,
+        failure_category=failure_category,
+    )
     valid = (state == "running") == (tasks is not None)
     if valid:
         ExtendedStatus.model_validate(row)
@@ -59,7 +74,13 @@ def test_m04_state_contract(state, tasks):
     ],
 )
 def test_m04_nested_fields(change):
-    row = dict(BASE, state="running", active_tasks=[TASK | change])
+    row = dict(
+        BASE,
+        state="running",
+        active_tasks=[TASK | change],
+        rule_status="ready",
+        failure_category=None,
+    )
     assert not SCHEMA.is_valid(row)
     with pytest.raises(ValidationError):
         ExtendedStatus.model_validate(row)
@@ -68,7 +89,13 @@ def test_m04_nested_fields(change):
 @pytest.mark.parametrize("count", [32, 33])
 def test_m14_task_limit(count):
     tasks = [dict(TASK, parameter_id=f"p{i:02}") for i in range(count)]
-    row = dict(BASE, state="running", active_tasks=tasks)
+    row = dict(
+        BASE,
+        state="running",
+        active_tasks=tasks,
+        rule_status="ready",
+        failure_category=None,
+    )
     assert SCHEMA.is_valid(row) == (count == 32)
     if count == 32:
         ExtendedStatus.model_validate(row)
@@ -87,6 +114,7 @@ async def test_m08_single_snapshot(tmp_path):
     run = RecordingRun(path, profile)
     service._run = run
     run.started = True
+    run.rule_status = "ready"
     run.owner = Mock()
     run.owner.snapshot.return_value = SimpleNamespace(state=SessionState.RUNNING)
     run.owner.configuration_snapshot.return_value = SimpleNamespace(

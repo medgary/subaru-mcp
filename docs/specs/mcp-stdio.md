@@ -150,3 +150,125 @@ revision и committed_revision.
 [переходы M08–M13](../../tests/integration/test_mcp_metadata_08_13.py)
 и [размер сообщений и Replay M14–M15](../../tests/integration/test_mcp_metadata_14_16.py).
 M16 подтверждается полным Quality Gate.
+
+## Видимость правила и первичного сбоя (Sprint 08.2)
+
+Расширенный режим `--diagnostic-metadata` дополняет **только** ответ
+`get_status` двумя обязательными ключами, каждый из которых допускает
+`null`:
+
+| Ключ | Значения | Когда заполнен |
+|---|---|---|
+| `rule_status` | `null`, `disabled`, `unavailable`, `ready` | `null` до создания `DiagnosticCapture` в текущем запуске; затем значение, определённое при его создании, включая `stopping` и терминальное состояние |
+| `failure_category` | `null`, `discovery`, `collection`, `storage`, `unknown` | Ненулевой код только при `state="failed"`; во всех остальных состояниях строго `null` |
+
+Обычный режим, Replay, входные схемы, права, список инструментов,
+`get_capabilities`, `get_events` и ответы команд не меняются. Без флага
+новых ключей нет. Replay не восстанавливает эти поля задним числом.
+
+`disabled` означает отсутствие правила, `unavailable` — правило задано,
+но неприменимо к каталогу записи, `ready` — правило разрешено по каталогу.
+В `idle` поле равно `null`. В `starting` оно зависит от того, создан ли
+capture: до создания `null`, после — фактический код. В `running` код
+обязателен; штатное завершение после запуска его сохраняет. Отключение
+задачи не меняет `ready`. Новый явный запуск начинает собственный цикл
+с `null`; отклонённая команда до создания нового запуска не затирает
+статус предыдущего.
+
+`failure_category` привязана к первичному исключению текущего запуска,
+а не к его классу, тексту, числу потерянных записей или `archive_status`:
+
+| Проверенный источник первичной ошибки | Код |
+|---|---|
+| Вызов `discover` до возврата каталога | `discovery` |
+| Подтверждённый отказ во время сбора, включая потерю соединения при опросе | `collection` |
+| Открытие писателя, старт архива, запись ревизии или опроса, завершение архива при первичном отказе писателя | `storage` |
+| Происхождение не установлено: ошибка подготовки после discovery до создания capture, неатрибутированная очистка, изолированная ошибка закрытия | `unknown` |
+
+Вторичная ошибка при завершении не меняет первичную категорию и
+добавляется к первичному исключению через `add_note`. Если обрыв опроса
+сопровождался отказом записи результата, категория — `collection`, даже
+если архив остался `incomplete`. Если первична ошибка записи, категория —
+`storage`, даже когда не удалось выполнить `mark_incomplete`. Ошибка
+одной попытки опроса без перехода в `failed`, отказ в правах, `busy`,
+неверная конфигурация и штатная отмена сами по себе кода не дают.
+
+Примеры полных объектов расширенного `get_status` (остальные поля
+соответствуют контракту 08.1):
+
+```json
+{"session_id":null,"protocol":null,"state":"idle","revision":null,"pending":false,"committed_revision":null,"committed_polls":"0","archive_status":null,"active_tasks":null,"rule_status":null,"failure_category":null}
+```
+
+```json
+{"session_id":"d6b943e740834c30962db6c093c7a098","protocol":"obd","state":"running","revision":"0","pending":false,"committed_revision":"0","committed_polls":"1","archive_status":"open","active_tasks":[{"parameter_id":"rpm","target_hz":10.0,"interval_ns":"100000000","priority":"critical"}],"rule_status":"ready","failure_category":null}
+```
+
+```json
+{"session_id":"d6b943e740834c30962db6c093c7a098","protocol":"obd","state":"failed","revision":"0","pending":false,"committed_revision":"0","committed_polls":"1","archive_status":"finalized","active_tasks":null,"rule_status":"ready","failure_category":"collection"}
+```
+
+```json
+{"session_id":"d6b943e740834c30962db6c093c7a098","protocol":"obd","state":"failed","revision":"0","pending":false,"committed_revision":"0","committed_polls":"1","archive_status":"incomplete","active_tasks":null,"rule_status":"ready","failure_category":"storage"}
+```
+
+```json
+{"session_id":"d6b943e740834c30962db6c093c7a098","protocol":"obd","state":"failed","revision":null,"pending":false,"committed_revision":null,"committed_polls":"0","archive_status":null,"active_tasks":null,"rule_status":null,"failure_category":"discovery"}
+```
+
+`failed` с `archive_status="finalized"` означает, что диагностический
+сбой превратил сессию в `failed`, но завершённый префикс архива доступен
+для чтения. `failed` с `archive_status="incomplete"` не даёт читать архив
+через `get_events`: возвращается ошибка `archive_unavailable`, а не пустая
+страница. Ответ `stop_logging` с `state="failed"` и `archive_status="incomplete"`
+— это результат операции, а не ошибка протокола: состояние записи и
+ошибка команды различаются через `get_status` и `stop_logging` отдельно.
+Ошибка неверного ввода (`isError`, например `invalid_profile`) не
+сообщает категорию сбоя.
+
+### Пустая страница событий (M18)
+
+Пустота страницы `get_events` сама по себе не различает фильтр, границу
+курсора, отсутствие правила и отсутствие срабатывания. Фактические
+запросы для последовательной проверки:
+
+1. Вызовите `get_status` и сверьте `session_id` с последним статусом;
+   прочитайте `rule_status`, `state` и `archive_status` независимо. Для
+   активной записи или незавершённого архива `get_events` возвращает
+   `archive_unavailable` — это ошибка доступа, а не пустая страница.
+   Не смешивайте данные двух сессий; ошибка чтения не равна пустой
+   странице.
+2. Для финализированной закрытой записи сохраните исходный фильтр и
+   курсор. Если страница пуста, повторите запрос с тем же фильтром от
+   `"0"`:
+
+   ```json
+   {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_events","arguments":{"session_id":"d6b943e740834c30962db6c093c7a098","parameter_id":"rpm","from_trigger_sequence":"0","limit":50}}}
+   ```
+
+   Если записи появились, исходная граница `from_trigger_sequence`
+   исключала их.
+3. Если пуст и результат от `"0"` с фильтром, повторите без фильтра,
+   `limit=1`, от `"0"`:
+
+   ```json
+   {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_events","arguments":{"session_id":"d6b943e740834c30962db6c093c7a098","from_trigger_sequence":"0","limit":1}}}
+   ```
+
+   Появившееся событие доказывает отсутствие совпадений с фильтром.
+   Проверяйте каждый фактор отдельно; при их сочетании сообщайте только
+   доказанное.
+4. Если пуста и базовая страница, используйте `rule_status`. При
+   `disabled` или `unavailable` зафиксируйте отсутствие применимого
+   правила. При `ready` допустим вывод «в доступном архиве нет
+   сохранённых событий». Утверждение «порог не пересечён» требует полной
+   контролируемой выборки с подходящими значениями, известным правилом и
+   без пропусков; при `failed`, неполном покрытии или пустом расписании
+   вывод ограничивается наблюдаемым. Запись `failed` или `incomplete`
+   ничего не обещает о полноте сбора.
+
+Проверки охватывают
+[состояние правила M17.1–M17.3 и M18.1–M18.3](../../tests/integration/test_mcp_visibility_rule.py),
+[категории сбоя M19.1–M19.4](../../tests/integration/test_mcp_visibility_failures.py),
+[схемы M20.2](../../tests/unit/test_mcp_visibility_models.py)
+и [совместимость, stdio и приватность M20.1, M20.3](../../tests/integration/test_mcp_visibility_compat.py).

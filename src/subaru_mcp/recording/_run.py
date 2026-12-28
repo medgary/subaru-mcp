@@ -14,12 +14,18 @@ from subaru_mcp.collector.model import (
     SessionState,
 )
 from subaru_mcp.collector.owner import DiagnosticSessionOwner
+from subaru_mcp.recording._metadata import (
+    FailureCategory,
+    FailureOrigins,
+    FailureTrackingExecutor,
+    FailureTrackingWriter,
+)
 from subaru_mcp.recording._simulator import SimulatorProfile, discover
 from subaru_mcp.registry.model import Protocol
 from subaru_mcp.registry.resolved_catalog import ResolvedParameterCatalog
 from subaru_mcp.storage._records import ArchiveStatus
-from subaru_mcp.storage.recording import AsyncSQLiteWriter, SessionRecorder, _settle
-from subaru_mcp.telemetry.capture import DiagnosticCapture
+from subaru_mcp.storage.recording import SessionRecorder, _settle
+from subaru_mcp.telemetry.capture import DiagnosticCapture, RuleStatus
 from subaru_mcp.telemetry.clock import SystemClock
 
 
@@ -50,13 +56,16 @@ class RecordingStatus:
     committed_polls: int = 0
     archive_status: ArchiveStatus | None = None
     error_type: str | None = None
+    rule_status: RuleStatus | None = None
+    failure_category: FailureCategory | None = None
 
 
 class RecordingRun:
     def __init__(self, path: Path, profile: SimulatorProfile) -> None:
         self.config = SessionConfig(uuid4().hex, profile.protocol)
         self.profile = profile
-        self.writer = AsyncSQLiteWriter(path)
+        self.origins = FailureOrigins()
+        self.writer = FailureTrackingWriter(path, self.origins)
         self.recorder = SessionRecorder(self.writer)
         self.owner: DiagnosticSessionOwner | None = None
         self.catalog: ResolvedParameterCatalog | None = None
@@ -65,6 +74,8 @@ class RecordingRun:
         self.started = False
         self.finished = False
         self.error: Exception | None = None
+        self.rule_status: RuleStatus | None = None
+        self.failure_category: FailureCategory | None = None
 
     def status_and_config(
         self,
@@ -81,6 +92,7 @@ class RecordingRun:
             state = "stopping"
         else:
             state = "running" if self.started else "starting"
+        failure_category = self.failure_category if state == "failed" else None
         return (
             RecordingStatus(
                 self.config.session_id,
@@ -92,6 +104,8 @@ class RecordingRun:
                 self.recorder.committed_polls,
                 self.recorder.archive_status,
                 type(self.error).__name__ if self.error else None,
+                self.rule_status,
+                failure_category,
             ),
             current,
         )
@@ -109,15 +123,19 @@ class RecordingRun:
                 return
             clock = SystemClock()
             async with _resources() as resources:
-                wire, executor, catalog = await discover(
-                    resources, self.profile, self.config, clock
-                )
+                try:
+                    wire, executor, catalog = await discover(
+                        resources, self.profile, self.config, clock
+                    )
+                except BaseException as error:
+                    self.origins.mark(error, "discovery")
+                    raise
                 self.catalog = catalog
                 tasks = self.profile.schedule(catalog, clock.monotonic_ns())
                 loop = TelemetryCollectionLoop(
                     self.config,
                     clock,
-                    executor,
+                    FailureTrackingExecutor(executor, self.origins),
                     tasks,
                     catalog=catalog,
                     on_profile_applied=self.recorder.on_profile_applied,
@@ -129,6 +147,7 @@ class RecordingRun:
                     limits=self.profile.limits,
                     rule=self.profile.rule,
                 )
+                self.rule_status = capture.snapshot().rule_status
                 self.owner = DiagnosticSessionOwner(
                     self.config,
                     clock,
@@ -142,3 +161,4 @@ class RecordingRun:
         except Exception as error:  # noqa: BLE001
             # The task may finish long after the start request returned.
             self.error = error
+            self.failure_category = self.origins.category_of(error)
