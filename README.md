@@ -6,16 +6,16 @@
 
 ## Состояние проекта
 
-**Sprint 08.4 — Integration & Final QA — вторая сдача завершена; материалы на независимом ревью Codex.**
-Внутренний Final QA второй сдачи завершён. Проверки
+**Sprint 08.4 — Integration & Final QA принят. Sprint 08 закрыт решением владельца.**
+Проверки
 [test_mcp_final_08.py](tests/integration/test_mcp_final_08.py) охватывают три
 режима и частичное окно M25, последовательный порядок stdio, EOF и доступность
 `get_status` при разных правах и режиме метаданных M26, а также ограниченный
 обход страниц M27. Контракт и границы будущего агента — в
 [контракте MCP](docs/specs/mcp-stdio.md) и
 [документе контекста](docs/architecture/agent-context.md). Новых операций MCP
-нет. Sprint 08 не считается закрытым до независимого ревью и решения
-владельца; приёмка 08.1–08.3 сохранена.
+нет. Приёмка охватывает локальный симулятор и Replay. Аппаратные испытания
+требуют отдельного согласования.
 
 **Sprint 08.3 — Simulator Scenarios принят.** При локальном запуске MCP с `--simulator` оператор может выбрать сценарий через `--scenario`, задать шаг виртуального времени на опрос через `--scenario-step` и настроить одно пороговое правило через `--trigger`. Без новых флагов сохраняется `healthy` с шагом 0. Инструменты и схемы MCP прежние. Replay отклоняет новые флаги. Подробнее в [контракте MCP](docs/specs/mcp-stdio.md) и [описании записи](docs/specs/simulator-recording.md).
 
@@ -90,13 +90,13 @@ Existing JSON reports are never overwritten.
 
 Physical hardware compatibility and SSM2 support have not yet been verified.
 
-### Hardware QA-01 CLI — программная проверка на ревью
+### Hardware QA-01 CLI — программная приёмка завершена
 
-Добавлен отдельный read-only CLI `python -m subaru_mcp.hardware` с операциями
+Владелец принял read-only CLI `python -m subaru_mcp.hardware` с операциями
 `inventory`, `snapshot` и `ssm-id`. Он использует только существующие
 транспорт, ELM-драйвер, OBD- и SSM2-клиенты, строго проверяет локальный
-B.json и публикует отчёт `hardware-qa/1` без перезаписи. Это программная
-проверка на ревью: аппаратные HW-01–HW-06 не выполнялись, SSM2 K-Line
+B.json и публикует отчёт `hardware-qa/1` без перезаписи. Аппаратные испытания
+HW-01–HW-06 не выполнялись и требуют отдельного согласования. SSM2 K-Line
 остаётся экспериментальным. [Контракт и ограничения](docs/specs/hardware-cli.md).
 
 ### Quality checks

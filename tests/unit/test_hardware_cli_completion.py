@@ -1,4 +1,4 @@
-"""Regression checks for the third independent Hardware QA review."""
+"""Regression checks for Hardware QA completion and absolute deadlines."""
 
 import asyncio
 import json
@@ -47,6 +47,112 @@ class _Stream(_HangingStream):
         if self.mode == "close-error":
             raise OSError("synthetic")
         await super().wait_closed()
+
+
+def _expire_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Advance this test loop past the overall budget, within the I/O limit."""
+    loop = asyncio.get_running_loop()
+    now = loop.time
+    monkeypatch.setattr(loop, "time", lambda: now() + 2.0)
+
+
+@pytest.mark.parametrize("ready", [True, False])
+def test_absolute_budget_stops_cli_at_atsp0(
+    ready: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stream = _Stream("ok", block=False)
+    read = stream.read
+
+    async def respond(n: int) -> bytes:
+        if stream.writes[-1] == b"ATSP0\r":
+            # Resume the exchange before the supervisor runs its timer.
+            asyncio.get_running_loop().call_soon(_expire_budget, monkeypatch)
+            await asyncio.sleep(0)
+        elif not ready:
+            await asyncio.sleep(0)
+        return await read(n)
+
+    monkeypatch.setattr(stream, "read", respond)
+    monkeypatch.setattr(asyncio, "open_connection", _open_with(stream))
+    monkeypatch.setattr(cli, "RUN_DEADLINE_SECONDS", 1.0)
+    with external_tempdir() as directory:
+        cfg = replace(make_config(timeout=10), output=directory / "report.json")
+        monkeypatch.setattr(cli, "parse_arguments", lambda args: cfg)
+        code = cli.main([])
+        report = json.loads(cfg.output.read_text("utf-8"))
+    assert stream.writes == [b"ATI\r", b"ATE0\r", b"ATL0\r", b"ATS0\r", b"ATSP0\r"]
+    assert code == 1
+    assert report["status"] == "error"
+    assert report["last_phase"] == "obd_select_protocol"
+    assert (
+        report["steps"][-1]["error_code"] == report["error_code"] == "operation_timeout"
+    )
+    assert report["cleanup_error"] is None
+    assert stream.close_calls == 1 and not stream.abort_calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "stage", ["connect", "drain", "ATDPN", "010C", "close", "prior"]
+)
+async def test_absolute_budget_checks_ready_io(
+    stage: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stream = _Stream("eof" if stage == "prior" else "ok", block=False)
+    read = stream.read
+    opened = _open_with(stream)
+    reads = []
+
+    async def connect(*args: object, **kwargs: object) -> tuple[_Stream, _Stream]:
+        pair = await opened(*args, **kwargs)
+        if stage == "connect":
+            _expire_budget(monkeypatch)
+        return pair
+
+    async def respond(n: int) -> bytes:
+        command = stream.writes[-1].decode().strip()
+        reads.append(command)
+        if stage == command:
+            _expire_budget(monkeypatch)
+        return await read(n)
+
+    async def expire() -> None:
+        _expire_budget(monkeypatch)
+
+    monkeypatch.setattr(asyncio, "open_connection", connect)
+    monkeypatch.setattr(stream, "read", respond)
+    if stage == "drain":
+        monkeypatch.setattr(stream, "drain", expire)
+    if stage in ("close", "prior"):
+        monkeypatch.setattr(stream, "wait_closed", expire)
+    transport = TcpTransport("127.0.0.1", 1, timeout=10)
+    operation = Operation.SNAPSHOT if stage == "010C" else Operation.INVENTORY
+    report = await run_operation(
+        make_config(operation=operation, timeout=10), transport, overall_timeout=1
+    )
+    assert not transport.connected
+    assert stream.close_calls == 1
+    if stage == "prior":
+        assert report["error_code"] == "disconnected"
+        assert report["last_phase"] == "ATI"
+        return
+    assert report["error_code"] == "operation_timeout"
+    assert report["status"] == ("partial" if stage in ("ATDPN", "010C") else "error")
+    if stage == "connect":
+        assert report["last_phase"] == "connect"
+        assert stream.writes == []
+    elif stage == "drain":
+        assert stream.writes == [b"ATI\r"] and not reads
+    elif stage == "close":
+        assert report["last_phase"] == "close"
+        assert report["cleanup_error"] == "cleanup_failed"
+    elif stage == "ATDPN":
+        assert report["last_phase"] == "protocol_check"
+        assert report["protocol"]["confirmed"] is None
+    else:
+        assert report["last_phase"] == "obd_read"
+        values = {row["pid"]: row["value"] for row in report["obd"]["candidates"]}
+        assert values["05"] == 0.0 and values["0C"] is None
 
 
 @pytest.mark.parametrize("mode", ["fast", "blocked", "close-error"])

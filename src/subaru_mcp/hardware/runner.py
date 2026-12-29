@@ -42,6 +42,7 @@ class _BudgetedTransport:
         self._transport = transport
         self._deadline = deadline
         self._owner = asyncio.current_task()
+        self.deadline_reached = False
         self._io_timeout_pending = False
         self.close_failures = 0
         self.close_timeouts = 0
@@ -73,9 +74,17 @@ class _BudgetedTransport:
         if self._owner is not None and self._owner.cancelling():
             raise asyncio.CancelledError
 
+    def _check_budget(self) -> None:
+        self._check_owner()
+        # A ready stream can finish without ever yielding to the supervisor.
+        # Unwind through the same phase-specific handlers as timer cancellation.
+        if asyncio.get_running_loop().time() >= self._deadline:
+            self.deadline_reached = True
+            raise asyncio.CancelledError
+
     @contextmanager
     def _exchange(self) -> Iterator[None]:
-        self._check_owner()
+        self._check_budget()
         try:
             yield
         except asyncio.CancelledError as cancelled:
@@ -88,10 +97,11 @@ class _BudgetedTransport:
             if self._io_timeout_pending:
                 raise TransportTimeout("Exchange timed out") from None
             raise
+        self._check_budget()
 
     async def connect(self) -> None:
-        self._check_owner()
-        await self._transport.connect()
+        with self._exchange():
+            await self._transport.connect()
 
     async def write(self, data: bytes) -> None:
         with self._exchange():
@@ -386,7 +396,7 @@ async def _supervise_connected(
     if external_cancel:
         _consume_worker_exception(worker)
         raise external_cancel[0]
-    if deadline_reached:
+    if deadline_reached or transport.deadline_reached:
         _consume_worker_exception(worker)
         raise TimeoutError
     if worker.cancelled():
@@ -454,6 +464,10 @@ async def run_operation(
         cancelled = cleanup_result.cancelled
     if cancelled is not None:
         raise cancelled
+    # Even a synchronous close can cross the deadline before timeout_at runs.
+    # Do not replace an earlier failure or penalize prompt release after timeout.
+    if report["status"] == "ok" and loop.time() >= deadline:
+        cleanup_result = _CleanupResult(failed=True, timed_out=True, cancelled=None)
     cleanup_error = "cleanup_failed" if cleanup_result.failed else None
     _apply_cleanup(
         report,
