@@ -13,7 +13,7 @@ The session and driver are exclusively owned by this transport. No new dependenc
 - CAN-010/011/012: serialize whole operations; close on active timeout, cancellation, adapter errors or invalid ECU response; no automatic retry. Waiting cancellation must not disrupt an active operation. Close is idempotent; closed sessions cannot be reused. Invalid state fails before I/O. Repeated successful initialize returns cached identity.
 - CAN-013/014: synthetic tests and TCP integration; preserve all baseline tests. RED covers basic exchange, malformed replies, invalid state and closure; concurrency, timeout, cancellation, fragmentation and driver allowlist isolation receive further QA before acceptance.
 
-Wire examples: AA -> EA3132334142434445; A8000000D9 -> E803. These are synthetic, not vehicle measurements. The address is not verified for the actual ECU. Adapter format and physical compatibility remain unverified.
+Wire examples: AA -> EA3132334142434445; A8000000D9 -> E803. These are synthetic, not vehicle measurements. The address is not verified for the actual ECU. See HW-06 below for the tested adapter format.
 
 ## REFACTOR QA
 
@@ -23,4 +23,19 @@ CAF1 lengths and labels, hexadecimal label wraparound, allowlist isolation, inva
 addresses at the driver boundary, and fragmented TCP exchange with echo.
 The existing GREEN implementation is unchanged. Linux regression: 298 passed.
 Hardware compatibility, exclusive ownership enforcement and cleanup failures remain
-open. CAF1 parsing checks aggregate length and label order, not individual frame sizes.
+open. The later [INT-007](ssm2-transport-integration.md) adds individual frame size checks.
+
+## HW-06
+
+The observed CAF1 length 069 hex declares 105 bytes. After the first six
+bytes and fourteen seven-byte continuations, line F carries one payload
+byte and six zero padding bytes. Only the declared byte belongs to the
+identity, even when it is zero. The resulting identity has 96 capability
+bytes. Regression tests use synthetic identifiers.
+
+Accept an exact final continuation or a full seven-byte final continuation
+with only zeroes beyond the declared length. Apply this exception only to
+the last numbered continuation with one to six payload bytes remaining.
+Keep strict HEX, sequence, frame count, total length and identity checks.
+Reject malformed responses, close the session and never retry. The corrected
+parser passed [HW-06 on the tested vehicle](../../HARDWARE-QA-01-RESULTS.md) with a 105-byte identity and 96 capability bytes. Address reads remain unverified.

@@ -16,8 +16,11 @@
 Операции `inventory`, `snapshot` и `ssm-id` реализованы по
 [контракту hardware-qa/1](docs/specs/hardware-cli.md). После исправления
 контроля общего дедлайна на Python 3.13.2 и 3.12.12 прошли по 349 тестов CLI
-и по 3250 тестов полного Quality Gate. Аппаратные испытания HW-01–HW-06
-не выполнялись и требуют отдельного согласования. SSM2 K-Line остаётся
+и по 3250 тестов полного Quality Gate.
+
+**Hardware QA-01 · 29.12.2026.** [HW-01–HW-06 и HW-END прошли](HARDWARE-QA-01-RESULTS.md).
+После исправления CAF1 на каждой версии Python прошли 3265 тестов. Подтверждены
+12 PID и идентификация SSM2 CAN. Адресные чтения A8 не проверялись. K-Line остаётся
 экспериментальным.
 
 **Sprint 08.2 — Trigger & Failure Visibility завершён.** Приняты все 14 подкритериев M17–M20. В [расширенном статусе MCP](docs/specs/mcp-stdio.md) доступны состояние правила и категория первичного сбоя [локальной записи](docs/specs/simulator-recording.md). На Windows с Python 3.13.2 и 3.12.12 прошли по 2733 теста, включая 77 проверок 08.2.
@@ -31,8 +34,8 @@
 | 0 | Документы и первичный аудит | Пользователь согласовал SPEC и ADR; SHA сверены | ✅ Завершён |
 | 1 | Python skeleton + TCP | pytest: connect, fragmented read, EOF, timeout, cancellation, close | ✅ Завершён |
 | 2 | ELM driver + simulator | Тесты prompt, echo, error, malformed, oversize, timeout, serialization, forbidden commands | ✅ Завершён |
-| 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | ПО готово, аппаратная проверка отложена |
-| 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | Проверено на симуляторе, [SSM2-01](#ssm2-01-independent-address-validation) закрыта |
+| 3 | Hardware probe | Подтверждены IP/порт, адаптер и протокол на неподвижной машине | HW-01–03 PASS |
+| 4 | OBD-II и SSM | Пройдены тесты идентификации, capability, декодирования и отказа запрещённых операций, сохранены реальные ответы | HW-04–06 PASS для OBD и SSM2 CAN init, [SSM2-01](#ssm2-01-independent-address-validation) закрыта |
 | 5 | Registry и telemetry | Частота в виртуальном времени, timestamps, scheduler, ограничение очереди, triggers, SQLite | ✅ Программная проверка завершена |
 | 6 | MCP + replay | Тесты схем, разрешений, смены профиля и отсутствия raw endpoint | Завершён, включая 06.5.1 |
 | 7 | Diagnostic Capabilities Audit & Architecture Review | Проверены доступность и происхождение диагностических данных, границы MCP и приоритеты расширения | Завершён, A07-01–A07-20 приняты |

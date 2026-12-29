@@ -29,6 +29,16 @@ def _parse_response(lines: tuple[str, ...]) -> bytes:
             raise ElmProtocolError("Invalid CAN response sequence")
         chunk = _hex_bytes(payload)
         size = 6 if index == 0 else min(7, expected - len(body))
+        # Some ELM adapters expose a full final continuation including CAN padding.
+        # The declared length distinguishes padding from trailing payload zeroes.
+        if (
+            index > 0
+            and index == len(lines) - 2
+            and 0 < size < 7
+            and len(chunk) == 7
+            and not any(chunk[size:])
+        ):
+            chunk = chunk[:size]
         if len(chunk) != size:
             raise ElmProtocolError("Invalid CAN frame length")
         body.extend(chunk)

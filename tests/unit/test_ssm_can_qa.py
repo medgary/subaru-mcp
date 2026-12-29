@@ -122,6 +122,42 @@ async def test_bad_multiline(reply: bytes) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("remaining", range(1, 8))
+async def test_caf1_zero_padding_preserves_declared_bytes(remaining: int) -> None:
+    tail = bytes(range(1, remaining)) + b"\x00"
+    body = bytes.fromhex("EA313233414243444501020304") + tail
+    reply = (
+        f"{len(body):03X}\r0:EA3132334142\r1:43444501020304\r"
+        f"2:{tail.ljust(7, bytes(1)).hex()}\r>"
+    )
+    can, wire = make([reply.encode()])
+    assert await can.initialize() == body
+    assert wire.writes.count(b"AA\r") == 1
+    await can.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "last",
+    [
+        b"43444500",  # partial padding
+        b"43444501000000",  # first excess byte nonzero
+        b"43444500000001",  # last excess byte nonzero
+        b"4344450000000000",  # over seven bytes
+        b"434445\r2:00000000000000",  # extra continuation
+        b"43444500000000\r2:00000000000000",  # padding before another line
+        b"4344",  # truncated payload
+    ],
+)
+async def test_caf1_invalid_padding_closes_without_retry(last: bytes) -> None:
+    can, wire = make([b"009\r0:EA3132334142\r1:" + last + b"\r>"])
+    with pytest.raises(ElmProtocolError):
+        await can.initialize()
+    assert wire.closed
+    assert wire.writes.count(b"AA\r") == 1
+
+
+@pytest.mark.asyncio
 async def test_sequence_wrap() -> None:
     body = bytes.fromhex("EA3132334142434445") + bytes(range(110))
     chunks = [body[:6]] + [body[i : i + 7] for i in range(6, len(body), 7)]

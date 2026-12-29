@@ -18,13 +18,20 @@ pytestmark = pytest.mark.asyncio
 KLINE_WARNING = "Warning: K-Line SSM2 configuration is experimental.\n"
 
 
-async def test_ssm_can_success_reports_identity_without_console_leak() -> None:
+@pytest.mark.parametrize("padded", [False, True], ids=["exact", "hw06_padded"])
+async def test_ssm_can_success_reports_identity_without_console_leak(
+    padded: bool,
+) -> None:
     ssm_id = b"\xde\xad\xbe"
     rom_id = b"\xca\xfe\xba\xbe\x01"
-    capabilities = b"\x12\x34"
-    async with ScriptedElmServer(
-        can_ssm_script(ssm_id=ssm_id, rom_id=rom_id, capabilities=capabilities)
-    ) as server:
+    capabilities = b"\x12\x34" + (bytes(94) if padded else b"")
+    script = can_ssm_script(ssm_id=ssm_id, rom_id=rom_id, capabilities=capabilities)
+    if padded:
+        reply = script["AA"]
+        assert isinstance(reply, bytes) and reply.startswith(b"069\r")
+        assert reply.endswith(b"F: 00\r>")
+        script["AA"] = reply.replace(b"F: 00\r>", b"F: 00 00 00 00 00 00 00\r>")
+    async with ScriptedElmServer(script) as server:
         with external_tempdir() as directory:
             controls = directory / "controls"
             artifacts = directory / "artifacts"
@@ -69,8 +76,8 @@ async def test_ssm_can_success_reports_identity_without_console_leak() -> None:
             assert report["ssm"]["transport"] == "can"
             assert report["ssm"]["ssm_id"] == "deadbe"
             assert report["ssm"]["rom_id"] == "cafebabe01"
-            assert report["ssm"]["capabilities"] == "1234"
-            assert report["ssm"]["capabilities_length"] == 2
+            assert report["ssm"]["capabilities"] == capabilities.hex()
+            assert report["ssm"]["capabilities_length"] == len(capabilities)
             assert all(
                 command not in {"0100", "0120", "0140", "ATSP0"}
                 for command in server.commands
