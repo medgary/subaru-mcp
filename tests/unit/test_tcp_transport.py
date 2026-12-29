@@ -72,6 +72,7 @@ async def test_exchange_reconnect_and_eof() -> None:
             for _ in range(2):
                 await client.connect()
                 assert client.connected
+                assert client.failure_close_times is None
                 await client.write(b"\x00\xff\rX")
                 data = bytearray()
                 while len(data) < 4:
@@ -82,7 +83,10 @@ async def test_exchange_reconnect_and_eof() -> None:
                 with pytest.raises(TransportDisconnected):
                     await client.read()
                 assert not client.connected
+                times = client.failure_close_times
+                assert times is not None and times[0] <= times[1]
                 await client.close()
+                assert client.failure_close_times == times
             assert received == [b"\x00\xff\rX"] * 2
         finally:
             if client.connected:

@@ -25,6 +25,12 @@ class TcpTransport:
         self._writer: asyncio.StreamWriter | None = None
         self._generation = 0
         self._close_aborted = False
+        self._failure_close_times: tuple[float, float] | None = None
+
+    @property
+    def failure_close_times(self) -> tuple[float, float] | None:
+        """Loop times bracketing the failed exchange's internal close, if any."""
+        return self._failure_close_times
 
     @property
     def close_aborted(self) -> bool:
@@ -43,6 +49,7 @@ class TcpTransport:
         if self.connected:
             return
         await self.close()
+        self._failure_close_times = None
         try:
             async with asyncio.timeout(self.timeout):
                 self._reader, self._writer = await asyncio.open_connection(
@@ -56,12 +63,16 @@ class TcpTransport:
             raise TransportError("TCP connect failed") from exc
 
     async def _close_after_failure(self, failure: TransportError) -> None:
+        loop = asyncio.get_running_loop()
+        started = loop.time()
         try:
             await self.close()
         except asyncio.CancelledError as cancelled:
             # Preserve cancellation for TCP callers and the original I/O cause
             # for a supervisor that owns the cancellation.
             raise cancelled from failure
+        finally:
+            self._failure_close_times = (started, loop.time())
 
     async def write(self, data: bytes) -> None:
         writer = self._writer

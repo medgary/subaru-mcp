@@ -65,8 +65,8 @@
 Из корня в PowerShell. Первый и третий блоки также на baseline. Все команды должны работать без автомобиля. Проверить соответствие реальных имён тестов фильтрам. Корректировать только пути окружений и список файлов по факту, не сужать охват. После последней правки выполнить полный Gate заново. При сбое зафиксировать код и выполнить независимые проверки.
 
 ```powershell
-$py = (Resolve-Path '..venvScriptspython.exe' -ErrorAction Stop).Path
-$py312 = (Resolve-Path '..venvqa064sdkScriptspython.exe' -ErrorAction Stop).Path
+$py = (Resolve-Path '.\.venv\Scripts\python.exe' -ErrorAction Stop).Path
+$py312 = (Resolve-Path '.\.venv\qa064\sdk\Scripts\python.exe' -ErrorAction Stop).Path
 git rev-parse HEAD
 git status --short --branch
 git diff --stat
