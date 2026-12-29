@@ -5,6 +5,26 @@ import re
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError
 
 
+def parse_protocol_name(replies: tuple[str, ...]) -> str:
+    if len(replies) != 1 or replies[0] == "OK":
+        raise ElmProtocolError("Invalid protocol name")
+    return replies[0]
+
+
+def parse_protocol_code(name: str, replies: tuple[str, ...]) -> dict[str, str | bool]:
+    if len(replies) != 1 or not re.fullmatch(r"A?[1-9A-C]", replies[0]):
+        raise ElmProtocolError("Invalid protocol code")
+    raw = replies[0]
+    code = raw[-1]
+    family = "K-Line" if code in "345" else "CAN" if code in "6789" else "Other"
+    return {
+        "name": name,
+        "code": code,
+        "automatic": len(raw) == 2,
+        "family": family,
+    }
+
+
 async def detect_protocol(driver: ElmDriver) -> dict[str, str | bool]:
     """Detect the active OBD-II protocol on an initialized adapter."""
     if await driver.protocol_command("ATSP0") != ("OK",):
@@ -14,18 +34,5 @@ async def detect_protocol(driver: ElmDriver) -> dict[str, str | bool]:
         re.fullmatch(r"4100[0-9A-Fa-f]{8}", line.replace(" ", "")) for line in replies
     ):
         raise ElmProtocolError("Invalid supported-PID response")
-    names = await driver.protocol_command("ATDP")
-    if len(names) != 1 or names[0] == "OK":
-        raise ElmProtocolError("Invalid protocol name")
-    codes = await driver.protocol_command("ATDPN")
-    if len(codes) != 1 or not re.fullmatch(r"A?[1-9A-C]", codes[0]):
-        raise ElmProtocolError("Invalid protocol code")
-    raw = codes[0]
-    code = raw[-1]
-    family = "K-Line" if code in "345" else "CAN" if code in "6789" else "Other"
-    return {
-        "name": names[0],
-        "code": code,
-        "automatic": len(raw) == 2,
-        "family": family,
-    }
+    name = parse_protocol_name(await driver.protocol_command("ATDP"))
+    return parse_protocol_code(name, await driver.protocol_command("ATDPN"))

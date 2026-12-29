@@ -24,6 +24,12 @@ class TcpTransport:
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._generation = 0
+        self._close_aborted = False
+
+    @property
+    def close_aborted(self) -> bool:
+        """Outcome of the last real close, retained across idempotent closes."""
+        return self._close_aborted
 
     @property
     def connection_generation(self) -> int:
@@ -43,10 +49,19 @@ class TcpTransport:
                     self.host, self.port
                 )
                 self._generation += 1
+                self._close_aborted = False
         except TimeoutError as exc:
             raise TransportTimeout("TCP connect timed out") from exc
         except OSError as exc:
             raise TransportError("TCP connect failed") from exc
+
+    async def _close_after_failure(self, failure: TransportError) -> None:
+        try:
+            await self.close()
+        except asyncio.CancelledError as cancelled:
+            # Preserve cancellation for TCP callers and the original I/O cause
+            # for a supervisor that owns the cancellation.
+            raise cancelled from failure
 
     async def write(self, data: bytes) -> None:
         writer = self._writer
@@ -60,11 +75,13 @@ class TcpTransport:
             await self.close()
             raise
         except TimeoutError as exc:
-            await self.close()
-            raise TransportTimeout("TCP write timed out") from exc
+            failure = TransportTimeout("TCP write timed out")
+            await self._close_after_failure(failure)
+            raise failure from exc
         except OSError as exc:
-            await self.close()
-            raise TransportError("TCP write failed") from exc
+            error = TransportError("TCP write failed")
+            await self._close_after_failure(error)
+            raise error from exc
 
     async def read(self, max_bytes: int = 4096) -> bytes:
         if max_bytes <= 0:
@@ -79,14 +96,17 @@ class TcpTransport:
             await self.close()
             raise
         except TimeoutError as exc:
-            await self.close()
-            raise TransportTimeout("TCP read timed out") from exc
+            failure = TransportTimeout("TCP read timed out")
+            await self._close_after_failure(failure)
+            raise failure from exc
         except OSError as exc:
-            await self.close()
-            raise TransportError("TCP read failed") from exc
+            error = TransportError("TCP read failed")
+            await self._close_after_failure(error)
+            raise error from exc
         if not data:
-            await self.close()
-            raise TransportDisconnected("TCP peer closed the stream")
+            disconnected = TransportDisconnected("TCP peer closed the stream")
+            await self._close_after_failure(disconnected)
+            raise disconnected
         return data
 
     async def close(self) -> None:
@@ -101,7 +121,9 @@ class TcpTransport:
             async with asyncio.timeout(self.timeout):
                 await writer.wait_closed()
         except (TimeoutError, OSError):
+            self._close_aborted = True
             writer.transport.abort()
         except asyncio.CancelledError:
+            self._close_aborted = True
             writer.transport.abort()
             raise
