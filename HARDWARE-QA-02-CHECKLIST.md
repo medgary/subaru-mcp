@@ -1,31 +1,42 @@
 # Hardware QA-02 · Чек-лист оператора и PowerShell
 
-**HW-07–HW-11 · NOT RUN. Лимиты согласованы.** CLI `subaru_mcp.hardware_qa02` реализован. Команды выполнять только после программной приёмки и отдельного разрешения владельца. [План](HARDWARE-QA-02-PLAN.md) · [Контракт и формулы](HARDWARE-QA-02-CLI-SDD.md)
+**CLI принят 29.12.2026 (`e5463af`). HW-07–HW-11 · NOT RUN.** [Решение владельца](HARDWARE-QA-02-REVIEW.md) · [План](HARDWARE-QA-02-PLAN.md) · [Контракт CLI](docs/specs/hardware-qa02.md) · [Формулы](HARDWARE-QA-02-CLI-SDD.md). Для каждого аппаратного этапа требуется отдельное разрешение владельца.
 
 **Стоп** при любой ошибке, сомнении, просьбе владельца, нестабильном питании, предупреждении автомобиля, мигающем Check Engine, изменении режима, потере связи или появлении второго клиента. При необходимости Ctrl+C один раз, дождаться выхода и перейти к HW-END. Не повторять блоки, не сбрасывать ELM. Не вставлять весь документ в терминал.
 
 ## 0. До подключения
 
-- [ ] Владелец принял сборку, закрыл предыдущий заход и согласовал текущий. Известны оператор, этапы, условия и время доступа. Проверены исходные настройки адаптера по его инструкции. Выбран тот же автомобиль и тот же адаптер. Мобильное приложение и остальные клиенты закрыты.
+- [ ] Подтверждены завершение предыдущего HW-END и разрешение владельца на текущий заход. Известны оператор, этапы, условия и время доступа. Проверены исходные настройки адаптера по его инструкции. Выбран тот же автомобиль и тот же адаптер. Мобильное приложение и остальные клиенты закрыты.
 - [ ] HW-07–10 проходят на стоянке, двигатель выключен. Для HW-11 отдельный заход только после HW-10 PASS. Машина неподвижна, стояночный тормоз включён. Для холостого хода владелец подтверждает пригодность места, устойчивый режим и отдельное разрешение. Никакой нагрузки, движения и повышения оборотов.
 - [ ] Проверить принятый HW-06 по журналу. Нужен **успешный** ssm-id.json после исправления CAF1 и его SHA-256 из отдельной записи отчёта. Никаких правок JSON и подстановки текущего хеша вместо ожидаемого. Закрыть отладчик с выводом сырых кадров.
 - [ ] Windows PowerShell, одно новое окно на заход, UTF-8. Локальный NTFS, приватный LocalLow вне Git, без сетевой синхронизации, ссылок и junction, поддерживает hard link. Не использовать папку старого захода.
 
-Из корня проекта проверить окружение без аппаратных команд. Не продолжать при отличиях от принятой сборки. Загружать блоки по одному целиком.
+**Офлайн можно выполнить только первый блок.** Он сверяет исходники и конфигурацию проекта с принятой ревизией, проверяет путь импорта и выводит справку. HEAD может отличаться из-за обновления документации. Если код отличается или загружается из другого места, остановиться и выяснить причину. Не откатывать рабочую копию. Остальные блоки выполнять по одному после согласования захода.
 
 ```powershell
 Set-Location -LiteralPath (Join-Path $env:USERPROFILE 'PycharmProjects\subaru-mcp') -ErrorAction Stop
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 $py = (Resolve-Path '.\.venv\Scripts\python.exe').Path
-git rev-parse HEAD
-git status --short --branch
-& $py -V
+$accepted = 'e5463af726f5de56caa89991417a53db39833a03'
+$revision = git rev-parse --verify HEAD
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось определить HEAD' }
+git diff --quiet $accepted -- src pyproject.toml
+if ($LASTEXITCODE -ne 0) { throw 'Не подтверждена принятая версия' }
+$extra = @(git ls-files --others --exclude-standard -- src)
+if ($LASTEXITCODE -ne 0 -or $extra.Count) { throw 'Проверить дополнительные файлы в src' }
+$revision
+git status --short --branch --untracked-files=no
+$version = & $py -V
+if ($LASTEXITCODE -ne 0) { throw 'Python недоступен' }
+$version
+& $py -c "from pathlib import Path; import subaru_mcp.hardware_qa02 as cli; p=Path(cli.__file__).resolve(); print(p); raise SystemExit(p != Path('src/subaru_mcp/hardware_qa02/__init__.py').resolve())"
+if ($LASTEXITCODE -ne 0) { throw 'Проверить импорт CLI' }
 & $py -m subaru_mcp.hardware_qa02 --help
 if ($LASTEXITCODE -ne 0) { throw 'CLI не готов. Стоп' }
 ```
 
-Создать новую папку. Для обычного начала ввести HW-07. HW-08–10 можно выбрать первыми только при согласованном продолжении после документированного PASS всех предыдущих этапов. Для отдельного захода на холостом ходу ввести HW-11. Подтверждения и основания записать в report.md.
+**Только после разрешения на заход.** Указать подтверждённые владельцем IPv4 и порт. Сначала выбрать HW-07. HW-08–10 допустимы первыми только при согласованном продолжении с документированными PASS всех предыдущих этапов. Для отдельного захода на холостом ходу выбрать HW-11. Вводить путь к успешному эталону из приватной папки. При ошибке подготовки не переходить к сети.
 
 ```powershell
 $qa2 = @{ Next = 'STOP' }
@@ -46,12 +57,21 @@ $qa2 = @{ Next = 'STOP' }
     $q.Hash = Read-Host 'Ожидаемый SHA-256 эталона из журнала HW-06'
     if ($q.Ref -notmatch '^[A-Za-z]:\\' -or $q.Hash -notmatch '^[a-f0-9]{64}$' -or
         (Get-FileHash -LiteralPath $q.Ref -Algorithm SHA256).Hash -ne $q.Hash) { throw 'Проверить эталон' }
+    $ref = Get-Content -LiteralPath $q.Ref -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($ref.schema_version -cne 'hardware-qa/1' -or $ref.operation -cne 'ssm-id' -or
+        $ref.status -cne 'ok' -or $ref.last_phase -cne 'complete' -or
+        $null -ne $ref.error_code -or $null -ne $ref.cleanup_error -or
+        $ref.ssm.transport -cne 'can' -or $ref.ssm.capabilities_length -ne 96 -or
+        $ref.protocol.probe.code -cne '6' -or $ref.protocol.probe.family -cne 'CAN' -or
+        $ref.protocol.probe.automatic -isnot [bool]) { throw 'Нет успешного эталона HW-06' }
+    $q.Automatic = $ref.protocol.probe.automatic
     $q.Dir = Join-Path $env:USERPROFILE ('AppData\LocalLow\SubaruQA\QA02-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $q.Dir | Out-Null
     $q.Log = Join-Path $q.Dir 'report.md'
     $q.A = Join-Path $q.Dir 'A.json'
     $q.B = Join-Path $q.Dir 'B.json'
     "Hardware QA-02 $($q.First) UTC $([datetime]::UtcNow.ToString('o'))" | Set-Content -LiteralPath $q.Log -Encoding UTF8
+    "CLI $accepted HEAD $revision $version HW-06 SHA256 $($q.Hash)" | Add-Content -LiteralPath $q.Log -Encoding UTF8
     $q.Dir
     $q.Next = 'A'
 }
@@ -70,11 +90,12 @@ route print -4
 netstat -an | Select-String -SimpleMatch "$($qa2.IP):$($qa2.Port)"
 ```
 
-Загрузить две локальные функции. Первая блокирует дальнейшие действия до проверки результата. Вторая записывает фактический код и время до чтения файла. При отсутствии кода из-за прерывания внести факт вручную. Не восстанавливать Next вручную.
+Загрузить функции. Они блокируют следующий шаг до проверки результата, записывают код выхода и сверяют probe A/B. Если код отсутствует из-за прерывания, отметить это вручную. Не восстанавливать `Next` вручную.
 
 ```powershell
 function Start-SubaruQa2Step([string]$Stage, [string]$Token) {
     $q = $qa2
+    $q.Result = $null
     $expected = $q.Next
     $q.Next = 'STOP'
     if ($expected -cne $Stage) { throw 'Порядок нарушен. HW-END' }
@@ -96,6 +117,24 @@ function Read-SubaruQa2Result([int]$ExitCode) {
     if ($ExitCode -ne 0 -or $r.status -cne 'ok') { throw 'Разбор офлайн. HW-END' }
     return $r
 }
+function Confirm-SubaruQa2Probe($Report, [string]$Step) {
+    $q = $qa2
+    if ($Report.host -cne $q.IP -or $Report.port -ne [int]$q.Port -or
+        !$Report.adapter -or ($Report.steps.command -join ',') -cne 'ATI,ATE0,ATL0,ATS0' -or
+        ($Report.steps[0].response -join "`n") -cne $Report.adapter) { throw 'Ошибка probe. HW-END' }
+    foreach ($i in 0..3) {
+        $s = $Report.steps[$i]
+        if ($null -eq $s.elapsed_ms -or $s.elapsed_ms -lt 0 -or
+            ($i -gt 0 -and ($s.response.Count -ne 1 -or $s.response[0] -cne 'OK'))) {
+            throw 'Проверить шаги probe. HW-END'
+        }
+    }
+    $Report.steps | Format-Table command,response,elapsed_ms | Out-Host
+    if ((Read-Host "После сверки $Step и отсутствия ошибок очистки введите PASS") -cne 'PASS') {
+        throw 'HW-END'
+    }
+    "$Step PASS" | Add-Content -LiteralPath $q.Log -Encoding UTF8
+}
 ```
 
 Только после ручной сверки сети и допуска к адаптеру выполнить A. Один вызов, без определения протокола.
@@ -108,9 +147,9 @@ function Read-SubaruQa2Result([int]$ExitCode) {
     Start-SubaruQa2Step A ADAPTER
     & $py -m subaru_mcp.probe --host $q.IP --port $q.Port --timeout 5 --output $q.A
     $q.Adapter = Read-SubaruQa2Result $LASTEXITCODE
-    $q.Adapter.steps | Format-Table command,response,elapsed_ms
-    if ($null -ne $q.Adapter.ecu_protocol -or !$q.Adapter.adapter -or
-        ($q.Adapter.steps.command -join ',') -cne 'ATI,ATE0,ATL0,ATS0') { throw 'HW-END' }
+    if ($null -ne $q.Adapter.ecu_protocol) { throw 'HW-END' }
+    Confirm-SubaruQa2Probe $q.Adapter 'A'
+    # Переход к B требует отдельного подтверждения OBD.
     $q.Next = 'B'
 }
 ```
@@ -127,9 +166,11 @@ function Read-SubaruQa2Result([int]$ExitCode) {
     Start-SubaruQa2Step B OBD
     & $py -m subaru_mcp.probe --host $q.IP --port $q.Port --timeout 5 --detect-protocol --protocol-timeout 30 --output $q.B
     $b = Read-SubaruQa2Result $LASTEXITCODE
-    $b.ecu_protocol | Format-List
+    $b.ecu_protocol | Format-List | Out-Host
     if ($b.adapter -cne $q.Adapter.adapter -or $b.ecu_protocol.code -cne '6' -or
-        $b.ecu_protocol.family -cne 'CAN') { throw 'HW-END' }
+        $b.ecu_protocol.family -cne 'CAN' -or $b.ecu_protocol.automatic -isnot [bool] -or
+        $b.ecu_protocol.automatic -ne $q.Automatic) { throw 'HW-END' }
+    Confirm-SubaruQa2Probe $b 'B'
     $q.BHash = $q.Digest
     $q.Next = $q.First
 }
@@ -158,7 +199,6 @@ function Invoke-SubaruQa2Stage([string]$Stage) {
         '--identity-report',$q.Ref,'--identity-sha256',$q.Hash,'--output',$q.File,
         '--confirm-read','--confirm-ssm','can','--confirm-stage',$Stage,'--timeout','5')
     if ($Stage -ceq 'HW-11') { $cliArgs += '--confirm-idle' }
-    $q.Result = $null
     & $py -m subaru_mcp.hardware_qa02 @cliArgs
     $r = Read-SubaruQa2Result $LASTEXITCODE
     $q.Result = $r
@@ -189,19 +229,34 @@ function Invoke-SubaruQa2Stage([string]$Stage) {
         $r.summary.attempted -ne $counts[$Stage] -or
         $r.samples.Count -ne $counts[$Stage] -or $r.summary.succeeded -ne $counts[$Stage] -or
         $r.summary.failed -ne 0 -or $r.summary.not_attempted -ne 0 -or
+        $r.summary.overall.n -ne $counts[$Stage] -or
         @($r.samples | Where-Object { $_.status -cne 'ok' -or $null -eq $_.value }).Count) {
         throw 'Неполный результат. HW-END'
     }
     foreach ($field in 'adapter_match','ssm_id_match','rom_id_match','capabilities_match','plan_authorized') {
         if ($r.checks.$field -isnot [bool] -or !$r.checks.$field) { throw 'Нет допуска. HW-END' }
     }
+    foreach ($id in $ids) {
+        if ($r.summary.by_id.$id.n -ne $cycles) { throw 'Неверное число выборок. HW-END' }
+    }
     for ($i = 0; $i -lt $counts[$Stage]; $i++) {
         $v = $r.samples[$i]
         if ($v.seq -ne ($i + 1) -or $v.cycle -ne (1 + [math]::Floor($i / $ids.Count)) -or
             $v.id -cne $ids[$i % $ids.Count] -or $null -eq $v.raw_u8 -or
             $v.raw_u8 -lt 0 -or $v.raw_u8 -gt 255 -or $null -ne $v.error_code -or
-            !$v.measured_utc -or $null -eq $v.start_offset_ms -or $null -eq $v.end_offset_ms -or
+            !$v.started_utc -or !$v.measured_utc -or $null -eq $v.elapsed_ms -or $v.elapsed_ms -lt 0 -or
+            $null -eq $v.start_offset_ms -or $v.start_offset_ms -lt 0 -or $null -eq $v.end_offset_ms -or
             $v.end_offset_ms -lt $v.start_offset_ms) { throw 'Некорректная выборка. HW-END' }
+        $x = [double]$v.raw_u8
+        if ($x -ne [math]::Floor($x)) { throw 'Ожидался целый байт. HW-END' }
+        $unit = 'misfire count'
+        $expectedValue = $x
+        if ($v.id -ceq 'p1') { $unit = '%'; $expectedValue = 100.0 * $x / 255.0 }
+        if ($v.id -ceq 'p2') { $unit = 'C'; $expectedValue = $x - 40.0 }
+        if ($v.id -cin 'p3','p4') { $unit = '%'; $expectedValue = 100.0 * ($x - 128.0) / 128.0 }
+        if ($v.unit -cne $unit -or [math]::Abs([double]$v.value - $expectedValue) -gt 1e-9) {
+            throw 'Неверная конверсия. HW-END'
+        }
         if ($i -gt 0) {
             $prev = $r.samples[$i - 1]
             if ($v.start_offset_ms -lt $prev.end_offset_ms -or
@@ -228,7 +283,7 @@ Invoke-SubaruQa2Stage 'HW-07'
 
 ### HW-08 · Все цилиндры
 
-- [ ] HW-07 PASS. Проверить четыре результата p70, p63, p64, p69 в порядке цилиндров 4, 1, 2, 3. Раздельные времена. Не требовать равенства значений p70 в разных запусках.
+- [ ] HW-07 PASS. Проверить четыре результата p70, p63, p64, p69 в порядке цилиндров 4, 1, 2, 3. Раздельные времена. Не требовать равенства значений p70 в разных запусках. Интервал стартов не менее 250 мс.
 
 ```powershell
 Invoke-SubaruQa2Stage 'HW-08'
@@ -236,7 +291,7 @@ Invoke-SubaruQa2Stage 'HW-08'
 
 ### HW-09 · Контекст
 
-- [ ] HW-08 PASS. Четыре результата p1, p2, p3, p4. Сверить нагрузку 100x/255 %, температуру x−40 C и обе коррекции 100(x−128)/128 %. В частности, x=128 у коррекций означает 0 %. Не сравнивать как синхронные с прежним OBD-снимком.
+- [ ] HW-08 PASS. Четыре результата p1, p2, p3, p4. Сверить нагрузку 100x/255 %, температуру x−40 C и обе коррекции 100(x−128)/128 %. В частности, x=128 у коррекций означает 0 %. Не сравнивать как синхронные с прежним OBD-снимком. Интервал стартов не менее 250 мс.
 
 ```powershell
 Invoke-SubaruQa2Stage 'HW-09'
@@ -265,6 +320,8 @@ Invoke-SubaruQa2Stage 'HW-11'
 - [ ] Владелец останавливает двигатель, если работал, выключает зажигание и отключает оборудование по инструкции. Получить подтверждение физического завершения. Не оставлять зажигание включённым для анализа.
 - [ ] Если каталог создан, проверить локальные артефакты. Сохранить сведения об остатках staging, ничего автоматически не удалять. Не переносить JSON, идентификаторы и текст консоли в Git, чат или внешние сервисы.
 
+Если переменная `$qa2` и каталог созданы, выполнить финальную сверку. При отсутствии каталога зафиксировать обстоятельства вручную.
+
 ```powershell
 $qa2.Next = 'END'
 netstat -an | Select-String -SimpleMatch "$($qa2.IP):$($qa2.Port)"
@@ -276,7 +333,7 @@ Get-ChildItem -LiteralPath $qa2.Dir -File -Filter '*.json' |
 | Сигнал | Действие после HW-END |
 |---|---|
 | 0 | Сверить JSON, критерии этапа и отсутствие ошибок очистки. Отдельно оценить достоверность |
-| 1 | Зафиксировать фазу, частичные данные, первичный код и cleanup_error. Даже опубликованный ok при exit 1 не PASS |
+| 1 | Зафиксировать фазу, частичные данные, первичный код и cleanup_error. Даже опубликованный ok при exit 1 не PASS | При EOF до дедлайна и просроченном закрытии ожидаются `disconnected` и `cleanup_failed`. Сохранить успешные выборки и число `not_attempted`. Не повторять чтение.
 | 2 | Проверить аргументы, файлы и подтверждения офлайн. Не исправлять исходные JSON вручную |
 | 130 у нового CLI либо прерывание без кода | Зафиксировать отмену и фактическое наличие отчёта. У старого probe прерывание может дать 1 |
 | Отсутствие файла, предупреждение staging, неожиданная ошибка | Сохранить обстоятельства и неопределённость. Уже отправленные запросы возможны |

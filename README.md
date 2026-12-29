@@ -100,15 +100,15 @@ B.json и публикует отчёт `hardware-qa/1` без перезапи�
 [Итоги испытаний](HARDWARE-QA-01-RESULTS.md) · [Контракт](docs/specs/hardware-cli.md).
 Чтения SSM2 по адресам не выполнялись. K-Line остаётся экспериментальным.
 
-### Hardware QA-02 · read-only SSM2 sampling CLI
+### Hardware QA-02 CLI · принят владельцем 29.12.2026
 
-Добавлен отдельный CLI `python -m subaru_mcp.hardware_qa02` для будущих
+Принята ревизия `e5463af`. CLI `python -m subaru_mcp.hardware_qa02` предназначен для
 испытаний HW-07–HW-11. Он использует только восемь проверенных однобайтных
 определений SSM2 в пяти фиксированных профилях и публикует отчёт
 `hardware-qa/2` без перезаписи. Аппаратные испытания не запускались и требуют
-отдельного допуска владельца. [Контракт](docs/specs/hardware-qa02.md).
+отдельного допуска владельца. [Ревью и приёмка](HARDWARE-QA-02-REVIEW.md) · [Контракт](docs/specs/hardware-qa02.md) · [План](HARDWARE-QA-02-PLAN.md) · [Чек-лист PowerShell](HARDWARE-QA-02-CHECKLIST.md).
 
-Только синтетическая проверка (не команда для автомобиля):
+Проверка справки без подключения к адаптеру
 
 ```powershell
 python -m subaru_mcp.hardware_qa02 --help
