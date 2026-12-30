@@ -5,8 +5,16 @@ from subaru_mcp.registry.capability import (
     ReasonCode,
     ResolvedParameter,
 )
-from subaru_mcp.registry.model import ParameterDefinition, Protocol
+from subaru_mcp.registry.model import Capability, ParameterDefinition, Protocol
 from subaru_mcp.ssm.codec import EcuIdentity
+
+
+def capability_bit(capability: Capability, capabilities: bytes) -> bool | None:
+    """SSM byte numbering includes the eight-byte identity prefix."""
+    index = capability.byte_index - 8
+    if not 0 <= index < len(capabilities):
+        return None
+    return bool(capabilities[index] & (1 << capability.bit))
 
 
 def resolve_ssm(
@@ -31,16 +39,16 @@ def resolve_ssm(
     capabilities = identity.capabilities
     if not isinstance(capabilities, bytes):
         raise ValueError("ECU capabilities must be bytes")  # noqa: TRY004
-    index = capability.byte_index - 8
+    present = capability_bit(capability, capabilities)
     label = f"Capability {capability.byte_index}:{capability.bit}"
-    if index >= len(capabilities):
+    if present is None:
         return ResolvedParameter(
             definition,
             CapabilityStatus.UNKNOWN,
             f"{label}: byte unavailable",
             ReasonCode.CAPABILITY_BYTE_UNAVAILABLE,
         )
-    if capabilities[index] & (1 << capability.bit):
+    if present:
         return ResolvedParameter(
             definition,
             CapabilityStatus.SUPPORTED,
