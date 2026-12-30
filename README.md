@@ -108,7 +108,7 @@ B.json и публикует отчёт `hardware-qa/1` без перезапи�
 `hardware-qa/2` без перезаписи. [HW-07–HW-11 и итоговый HW-END прошли](HARDWARE-QA-02-RESULTS.md).
 Новые испытания требуют допуска владельца. [Ревью и приёмка](HARDWARE-QA-02-REVIEW.md) · [Контракт](docs/specs/hardware-qa02.md) · [План](HARDWARE-QA-02-PLAN.md) · [Чек-лист PowerShell](HARDWARE-QA-02-CHECKLIST.md).
 
-[Sprint 09](SPRINT-09-LIVE-MCP-TASK.md) посвящён проектированию Live MCP. Действующий MCP работает с архивом и симулятором.
+Sprint 09 закрыт. [Архитектура Live MCP](docs/decisions/0004-live-mcp.md) принята владельцем. Действующий MCP работает с архивом и симулятором. В [Sprint 10](SPRINT-10-CATALOG-TASK.md) разрабатывается офлайн-реестр `subaru-catalog/1`. [Стартовый промпт](SPRINT-10-CATALOG-START.md).
 
 Проверка справки без подключения к адаптеру
 
