@@ -95,6 +95,11 @@ D-05 в [§8.2 спецификации Live](docs/specs/live-mcp.md#L1536-L1545
 | Зависимости | `pip check` | No broken requirements |
 | Полный прогон | `pytest -q --continue-on-collection-errors` | `412 failed, 3180 passed, 47 errors` за 44,5 с |
 
+Целевые интерпретаторы владельца уточнены 31.12.2026: `.venv` — Python 3.13.2,
+`.venv\qa064\sdk` и `.venv\qa064\core` — Python 3.12.12 (Anaconda). В launcher
+`py -0p` их нет, обе версии живут только в venv. Gate на этой паре проводится
+на стороне владельца; до его результата R-18 остаётся без свидетельства.
+
 Базовая линия до 10.2 — `412 failed, 3059 passed, 47 errors`; разница ровно
 +121. Все 412 падений и 47 ошибок относятся к Python 3.11
 (`sqlite3.connect(autocommit=...)`, PEP 695). Без
