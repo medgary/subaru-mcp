@@ -24,7 +24,7 @@
 | Модель данных | `src/subaru_mcp/simulator/group/model.py` | 65 |
 | Построитель плана | `src/subaru_mcp/simulator/group/plan.py` | 126 |
 | Контракт | [`docs/specs/ssm2-group-simulator.md`](docs/specs/ssm2-group-simulator.md) | 117 |
-| Тесты | `tests/unit/test_group102.py` (24 функции), `test_group102_session.py` (19), `test_group102_contract.py` (8) | 670 строк, 121 случай |
+| Тесты | `tests/unit/test_group102.py` (24 функции), `test_group102_session.py` (19), `test_group102_contract.py` (10 функций) | 698 строк, 128 случаев |
 | Отчёты исполнителя | [`SPRINT-10.2-ITERATION-1.md`](SPRINT-10.2-ITERATION-1.md), [`SPRINT-10.2-ITERATION-2.md`](SPRINT-10.2-ITERATION-2.md) | 20 + 76 |
 
 Основания: [границы 10.2](docs/architecture/ssm2-group-validation-2.md),
@@ -150,7 +150,7 @@ Step 'git' @('diff', '--check')
 | ID | Что проверить | Как |
 |---|---|---|
 | R-10 | `archive.difference()` реализует D-22; подтвердить, что это входит в объём через T-GR-29/30 и §8 п.6, а не является расширением | `archive.py#L110`, матрица §10 |
-| R-11 | Шаг стартов `max(500·N, ceil(1000/hz))` строже D-05 («250 мс для 1–4 ID»). Оценить: это ужесточение или расхождение с утверждённой моделью | `__init__.py#L143`; в отчёте — отдельный пункт с рекомендацией |
+| R-11 | Шаг стартов `max(500·N, ceil(1000/hz))` строже D-05. Владелец 31.12.2026 закрепил ужесточение; проверить, что раздел «Расписание стартов» и тест расписания на месте | `__init__.py#L164`, `docs/specs/ssm2-group-simulator.md` |
 | R-12 | D-05 не расширен: 240 попыток, ≤8 ID, 0,1–1 Гц на ID, ≤2 Гц суммы, срок ≤60 с, I/O ≤5 с | `plan.validate`, `Grant`; проверить, что любая граница только ужесточается |
 | R-13 | Путь A и производственные модули не изменены | `git show --stat 46b1271 84bb41f`; в `ssm/can.py` изменено только имя парсера |
 

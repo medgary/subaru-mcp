@@ -6,6 +6,7 @@ size or overlap problem, and the CAF1 reassembly lives in one public function.
 
 import importlib
 from dataclasses import replace
+from math import ceil
 
 import pytest
 
@@ -83,3 +84,30 @@ def test_group_exchange_uses_the_public_parser(monkeypatch) -> None:
     result = sim.send(sim.prepare(("C", "D")))
     assert result.error is None
     assert seen
+
+
+@pytest.mark.parametrize(
+    "names,hz",
+    [
+        ("CD", 1.0),
+        ("A", 1.0),
+        ("AZ", 1.0),
+        ("CDEFGH", 0.2),
+        ("ABCDEFGH", 0.2),
+        ("ABCDEFGH", 0.1),
+    ],
+)
+def test_schedule_is_stricter_than_d05(names: str, hz: float) -> None:
+    """Шаг стартов задан контрактом и не быстрее предела D-05 §8.2."""
+    sim = GroupSimulator(Grant(hz=hz))
+    plan = sim.prepare(tuple(names))
+    sim.send(plan)
+    assert sim.next_ms == max(500 * len(plan.addresses), ceil(1000 / hz))
+    assert sim.next_ms >= (250 if len(plan.ids) <= 4 else 500)
+
+
+def test_sanctioned_cadence_is_unreachable() -> None:
+    """Каденцию 250 мс симулятор не воспроизводит: она проверяется только на реальном пути."""
+    sim = GroupSimulator(Grant(hz=1.0))
+    sim.send(sim.prepare(tuple("CD")))
+    assert sim.next_ms > 250
