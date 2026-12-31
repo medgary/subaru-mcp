@@ -22,6 +22,7 @@ _REPORT_KEYS = frozenset({"status", "adapter", "ecu_protocol", "steps", "host", 
 _PROTOCOL_KEYS = frozenset({"name", "code", "automatic", "family"})
 _STEP_KEYS = frozenset({"command", "response", "elapsed_ms"})
 _STEP_COMMANDS = ("ATI", "ATE0", "ATL0", "ATS0")
+EVIDENCE_DIRECTORY = "qa-evidence"
 _ALLOWED_NETWORKS = tuple(
     ipaddress.IPv4Network(value)
     for value in (
@@ -131,7 +132,7 @@ def _parser() -> argparse.ArgumentParser:
         action="append",
         required=True,
         metavar="PATH",
-        help="new local JSON path outside the repository",
+        help="new local JSON path outside the repository, or in qa-evidence inside it",
     )
     parser.add_argument(
         "--timeout",
@@ -303,10 +304,13 @@ def _validate_output_path(path: Path, repository_root: Path) -> Path:
     try:
         candidate.relative_to(resolved_repository)
     except ValueError:
-        pass
-    else:
-        raise ConfigurationError("Invalid local configuration")
-    return candidate
+        return candidate
+    evidence_directory = resolved_repository / EVIDENCE_DIRECTORY
+    if os.path.normcase(str(resolved_parent)) == os.path.normcase(
+        str(evidence_directory)
+    ):
+        return candidate
+    raise ConfigurationError("Invalid local configuration")
 
 
 def _read_bounded(path: Path) -> bytes:

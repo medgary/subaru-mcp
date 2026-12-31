@@ -1,4 +1,6 @@
 .venv/
+.venv312/
+.venv313/
 .idea/
 __pycache__/
 *.py[cod]
@@ -47,3 +49,12 @@ Archiv/
 pytest-of-*/
 # local agent tooling configuration
 .gigacode/
+
+# Gate and hardware evidence stays outside Git: the repository is public.
+gate-*.txt
+gate-*.log
+qa03a-probe.log
+pip-build-*/
+pip-*.log
+# QA evidence written inside the project stays out of Git
+qa-evidence/

@@ -1,5 +1,6 @@
 import asyncio
 import math
+import re
 
 from subaru_mcp.ssm.codec import encode_init, encode_read
 from subaru_mcp.transport.base import Transport
@@ -15,6 +16,10 @@ class ElmCommandRejected(ElmError):
 
 class ElmProtocolError(ElmError):
     pass
+
+
+class ElmEmptyResponse(ElmProtocolError):
+    """Prompt received without a data line; the stream is still synchronized."""
 
 
 class ElmResponseError(ElmError):
@@ -43,6 +48,13 @@ _OBD_ALLOWED = frozenset(
 )
 _SSM_CONFIG_ALLOWED = frozenset({"ATSP6", "ATCAF1", "ATH0", "ATSH7E0", "ATCRA7E8"})
 _SSM_KLINE_CONFIG_ALLOWED = frozenset({"ATSP3", "ATIB48", "ATH1", "ATBI", "ATSH8010F0"})
+# ATST is bounded on purpose: 0A is short enough to keep the gap between
+# continuation frames inside the window of the ECU, FF is the longest window for
+# the answer to the completed request, 32 is the adapter default to restore.
+_SSM_CAF0_CONFIG_ALLOWED = frozenset(
+    {"ATCAF0", "ATCAF1", "ATSH7E0", "ATCRA7E8", "ATST 0A", "ATST FF", "ATST 32"}
+)
+_FRAME = re.compile(r"[0-9A-F]{16}")
 _ERRORS = frozenset({"?", "NO DATA", "STOPPED", "UNABLE TO CONNECT"})
 
 
@@ -63,6 +75,7 @@ class ElmDriver:
         self._owner: object | None = None
         self._retired = False
         self._ssm_reads: dict[int, str] = {}
+        self._ssm_frames: frozenset[str] = frozenset()
         self._ssm_stream: Transport | None = None
         self._ssm_generation: int | None = None
 
@@ -74,6 +87,7 @@ class ElmDriver:
     def _retire(self) -> None:
         self._retired = True
         self._ssm_reads.clear()
+        self._ssm_frames = frozenset()
         self._ssm_stream = None
 
     def _bind_ssm_reads(
@@ -89,6 +103,21 @@ class ElmDriver:
         # of the requested address and of the codec used by the caller.
         prefix = "A800" if is_can else "05A800"
         self._ssm_reads = {address: f"{prefix}{address:06X}" for address in addresses}
+        self._ssm_frames = frozenset()
+
+    def _bind_ssm_frames(self, owner: object, frames: frozenset[str]) -> None:
+        """Authorize exactly the given segmented frames for one exchange."""
+        if (
+            self._retired
+            or self._owner is not owner
+            or self._ssm_stream is not self.transport
+        ):
+            raise ElmProtocolError("Inactive SSM owner")
+        if not frames or any(_FRAME.fullmatch(frame) is None for frame in frames):
+            raise ElmCommandRejected("Invalid segmented frame")
+        self._ssm_reads = {}
+        self._ssm_frames = frames
+        self._ssm_generation = getattr(self.transport, "connection_generation", None)
 
     async def command(self, command: str) -> tuple[str, ...]:
         return await self._exchange(command, _ALLOWED)
@@ -119,6 +148,18 @@ class ElmDriver:
         command = encode_read([address]).hex().upper()
         return await self._exchange(command, None, owner=_owner, read_address=address)
 
+    async def ssm_caf0_config_command(
+        self, command: str, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
+        """Explicit adapter configuration for a segmented manual exchange."""
+        return await self._exchange(command, _SSM_CAF0_CONFIG_ALLOWED, owner=_owner)
+
+    async def ssm_can_frame(
+        self, frame: str, *, _owner: object | None = None
+    ) -> tuple[str, ...]:
+        """Send one pre-authorized eight-byte frame in ``ATCAF0``."""
+        return await self._exchange(frame, None, owner=_owner, segmented_frame=frame)
+
     async def ssm_kline_config_command(
         self, command: str, *, _owner: object | None = None
     ) -> tuple[str, ...]:
@@ -145,23 +186,32 @@ class ElmDriver:
         *,
         owner: object | None = None,
         read_address: int | None = None,
+        segmented_frame: str | None = None,
     ) -> tuple[str, ...]:
         if allowed is not None and command not in allowed:
             raise ElmCommandRejected("Command is not allowed")
         async with self._lock:
-            if self._retired and read_address is not None and owner is self._owner:
+            if (
+                self._retired
+                and (read_address is not None or segmented_frame is not None)
+                and owner is self._owner
+            ):
                 raise ElmCommandRejected("SSM read permission has expired")
             if self._retired or self._owner is not owner:
                 raise ElmProtocolError("Driver unavailable for this exchange")
             if allowed is None:
-                if (
-                    owner is None
-                    or read_address is None
-                    or self._ssm_reads.get(read_address) != command
-                    or self._ssm_stream is not self.transport
+                stream_changed = (
+                    self._ssm_stream is not self.transport
                     or self._ssm_generation
                     != getattr(self.transport, "connection_generation", None)
-                ):
+                )
+                if read_address is not None:
+                    authorized = self._ssm_reads.get(read_address) == command
+                elif segmented_frame is not None:
+                    authorized = segmented_frame in self._ssm_frames
+                else:
+                    authorized = False
+                if owner is None or not authorized or stream_changed:
                     raise ElmCommandRejected("SSM read not authorized for this session")
             elif owner is not None:
                 # Configuration or a new identity exchange invalidates earlier grants.
@@ -178,12 +228,18 @@ class ElmDriver:
                 # A complete, framed adapter error leaves the stream synchronized.
                 raise
             except (Exception, asyncio.CancelledError) as exc:
-                if self._owner is not None:
-                    self._retire()
-                try:
-                    await self.transport.close()
-                except (Exception, asyncio.CancelledError) as cleanup:  # noqa: BLE001
-                    exc.add_note(f"Cleanup failed: {cleanup!r}")
+                # A silent continuation frame is a normal part of a manual
+                # transfer: the prompt arrived, so the stream is synchronized
+                # and the exchange may go on.
+                if not (
+                    isinstance(exc, ElmEmptyResponse) and segmented_frame is not None
+                ):
+                    if self._owner is not None:
+                        self._retire()
+                    try:
+                        await self.transport.close()
+                    except (Exception, asyncio.CancelledError) as cleanup:  # noqa: BLE001
+                        exc.add_note(f"Cleanup failed: {cleanup!r}")
                 raise
 
     async def _read_response(self, command: str) -> tuple[str, ...]:
@@ -215,7 +271,7 @@ class ElmDriver:
             if line.strip() and line.strip() not in {command, "SEARCHING..."}
         )
         if not lines:
-            raise ElmProtocolError("Empty response")
+            raise ElmEmptyResponse("Empty response")
         if any(line in _ERRORS for line in lines):
             if len(lines) != 1:
                 raise ElmProtocolError("Mixed or multiple adapter error lines")

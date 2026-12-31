@@ -15,6 +15,9 @@ testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
 [tool.ruff]
 target-version = "py312"
+# Interrupted pip runs leave their build-isolation directories and logs behind
+# in the project root; those hold generated code, not the project.
+extend-exclude = ["pip-build-*", "pip-*.log"]
 [tool.mypy]
 python_version = "3.12"
 strict = true

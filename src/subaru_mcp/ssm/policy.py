@@ -24,6 +24,25 @@ class SsmReadPolicy:
             raise ValueError("Invalid ROM ID")
 
     def resolve(self, identity: EcuIdentity) -> tuple[ParameterDefinition, ...]:
+        """The parameters the single-read path may ask for, one byte each."""
+        return tuple(
+            item for item in self._supported(identity) if item.byte_length == 1
+        )
+
+    def resolve_group_cover(
+        self, identity: EcuIdentity
+    ) -> tuple[ParameterDefinition, ...]:
+        """The parameters a group exchange may carry, one or two bytes wide.
+
+        A wider parameter occupies its addresses; this method is the only place
+        that says which addresses a group may therefore ask for. The single-read
+        path keeps its own rule and is not widened by it.
+        """
+        return tuple(
+            item for item in self._supported(identity) if item.byte_length in (1, 2)
+        )
+
+    def _supported(self, identity: EcuIdentity) -> tuple[ParameterDefinition, ...]:
         if identity.ssm_id != self.ssm_id or identity.rom_id != self.rom_id:
             return ()
         definitions = self.registry.for_protocol(Protocol.SSM)
@@ -31,7 +50,6 @@ class SsmReadPolicy:
         return tuple(
             item
             for item in definitions
-            if item.byte_length == 1
-            and counts[item.address] == 1
+            if counts[item.address] == 1
             and resolve_ssm(item, identity).status is CapabilityStatus.SUPPORTED
         )

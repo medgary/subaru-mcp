@@ -2,10 +2,20 @@
 
 import asyncio
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-from subaru_mcp.elm.driver import ElmProtocolError
-from subaru_mcp.ssm.codec import SsmCodecError, decode_init, decode_read, encode_read
+from subaru_mcp.elm.driver import ElmCommandRejected, ElmProtocolError
+from subaru_mcp.ssm.codec import (
+    EcuIdentity,
+    SsmCodecError,
+    decode_init,
+    decode_read,
+    encode_read,
+)
+from subaru_mcp.ssm.group import validate_group
 from subaru_mcp.ssm.policy import SsmReadPolicy
+from subaru_mcp.ssm.segmented import SegmentedGroupRead, SegmentedStatus
 from subaru_mcp.ssm.transport import SsmElmSession, preserve_cleanup
 
 
@@ -48,6 +58,27 @@ def parse_can_response(lines: tuple[str, ...]) -> bytes:
     return bytes(body)
 
 
+@dataclass(frozen=True)
+class GroupReadResult:
+    """One group exchange; a lost answer is data, not an exception."""
+
+    addresses: tuple[int, ...]
+    status: SegmentedStatus
+    values: bytes | None
+    frames_sent: int
+    latency_ms: float | None
+    outcomes: tuple[str, ...]
+    # False means the adapter kept the manual framing: the session was closed
+    # and must not be used again, whatever the answer was.
+    restored: bool = True
+    # Frame-level timestamps of this exchange, milliseconds from its start.
+    timings: tuple[tuple[str, float], ...] = ()
+
+    @property
+    def ok(self) -> bool:
+        return self.status is SegmentedStatus.OK
+
+
 class SsmCanTransport:
     """Owns its session exclusively; one diagnostic operation at a time."""
 
@@ -56,6 +87,7 @@ class SsmCanTransport:
         self._lock = asyncio.Lock()
         self._closed = False
         self._identity: bytes | None = None
+        self._identity_value: EcuIdentity | None = None
 
     @property
     def read_policy(self) -> SsmReadPolicy | None:
@@ -69,6 +101,7 @@ class SsmCanTransport:
         if not self._closed:
             self._closed = True
             self._identity = None
+            self._identity_value = None
             await self.session.close()
 
     async def initialize(self) -> bytes:
@@ -83,7 +116,8 @@ class SsmCanTransport:
                         _owner=self.session._owner
                     )
                 )
-                self.session._bind_reads(decode_init(body, is_can=True))
+                identity = decode_init(body, is_can=True)
+                self.session._bind_reads(identity)
             except SsmCodecError as exc:
                 await preserve_cleanup(self._close, exc)
                 raise ElmProtocolError("Invalid ECU identity") from exc
@@ -91,6 +125,7 @@ class SsmCanTransport:
                 await preserve_cleanup(self._close, exc)
                 raise
             self._identity = body
+            self._identity_value = identity
             return body
 
     async def read_address(self, address: int) -> bytes:
@@ -113,6 +148,35 @@ class SsmCanTransport:
                 await preserve_cleanup(self._close, exc)
                 raise
             return body
+
+    async def read_group(self, addresses: Sequence[int]) -> GroupReadResult:
+        """One segmented group exchange; refused before any I/O without a grant."""
+        async with self._lock:
+            self._ensure_open()
+            if self._identity is None or self._identity_value is None:
+                raise ElmProtocolError("CAN transport is not initialized")
+            ordered = validate_group(addresses)
+            if not self.session.permits_group(self._identity_value, ordered):
+                raise ElmCommandRejected("Group read is not permitted")
+            try:
+                result = await SegmentedGroupRead(self.session, ordered).read()
+            except (Exception, asyncio.CancelledError) as exc:
+                await preserve_cleanup(self._close, exc)
+                raise
+            if result.restore_failed:
+                # Leaving the adapter in manual framing would make every later
+                # read unreliable, so the door is closed rather than reused.
+                await self._close()
+            return GroupReadResult(
+                addresses=result.addresses,
+                status=result.status,
+                values=result.values if result.ok else None,
+                frames_sent=result.frames_sent,
+                latency_ms=result.latency_ms,
+                outcomes=result.outcomes,
+                restored=not result.restore_failed,
+                timings=result.timings,
+            )
 
     async def close(self) -> None:
         async with self._lock:
