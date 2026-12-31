@@ -169,6 +169,7 @@ def _sample(
         if result.values is None
         else [f"0x{v:02X}" for v in result.values],
         "assembled": assembled,
+        "restored": result.restored,
     }
 
 
@@ -251,6 +252,10 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
             if not result.ok:
                 # No fallback and no retry: one refusal ends the run.
                 report["notes"].append("stopped_after_failure")
+                break
+            if not result.restored:
+                # The adapter kept the manual framing, so the session is gone.
+                report["notes"].append("stopped_after_failed_restore")
                 break
     except (Exception, asyncio.CancelledError):  # noqa: BLE001 - fixed code
         if not samples:

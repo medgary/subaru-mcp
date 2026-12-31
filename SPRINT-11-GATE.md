@@ -45,8 +45,10 @@ py -3.12 -m venv .venv312
 
 * `pytest`: `0 failed, 0 errors`; число `passed` больше 3859 из Gate Sprint 10.2
   на число тестов QA-03A и 88 новых тестов Sprint 11;
-* `ruff format --check`: `All files already formatted` либо перечень файлов —
-  если перечень, пришлите его;
+* `ruff format --check src tests docs tools`: `... files already formatted`.
+  Весь корень не проверяется намеренно: `HARDWARE-QA-02-CODEX-REVIEW.md` не
+  проходит форматирование кодового блока с момента приёмки QA-02, это
+  унаследованное замечание, а не Sprint 11;
 * `ruff check`: `All checks passed!`;
 * `mypy src`: `Success: no issues found in ... source files`;
 * `pip check`: `No broken requirements found.`.

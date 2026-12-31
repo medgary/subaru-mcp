@@ -39,6 +39,12 @@ def validate_group(addresses: Sequence[int]) -> tuple[int, ...]:
     return ordered
 
 
+def _whole_spans(grant: tuple[int, ...], spans: list[frozenset[int]]) -> bool:
+    """Every span the grant touches is inside the grant as a whole."""
+    chosen = frozenset(grant)
+    return all((span & chosen) == frozenset() or span <= chosen for span in spans)
+
+
 @dataclass(frozen=True)
 class SsmGroupReadPolicy:
     """Named address sets that may be read in one exchange."""
@@ -63,15 +69,25 @@ class SsmGroupReadPolicy:
         return MAX_GROUP_ADDRESSES
 
     def resolve(self, identity: EcuIdentity) -> frozenset[tuple[int, ...]]:
-        """Grants whose every address the group cover permits."""
+        """Grants that are a union of whole parameter spans.
+
+        Half of a parameter is never a grant: an address taken from a two-byte
+        value drags the other byte with it, otherwise the exchange would carry a
+        byte nobody may assemble.
+        """
         if not isinstance(identity, EcuIdentity):
             raise TypeError("Expected an ECU identity")
-        permitted = {
-            item.address + offset
-            for item in self.read_policy.resolve_group_cover(identity)
-            for offset in range(item.byte_length)
-        }
-        return frozenset(grant for grant in self.grants if set(grant) <= permitted)
+        cover = self.read_policy.resolve_group_cover(identity)
+        spans = [
+            frozenset(item.address + offset for offset in range(item.byte_length))
+            for item in cover
+        ]
+        permitted = frozenset().union(*spans) if spans else frozenset()
+        return frozenset(
+            grant
+            for grant in self.grants
+            if set(grant) <= permitted and _whole_spans(grant, spans)
+        )
 
     def permits(self, identity: EcuIdentity, addresses: Sequence[int]) -> bool:
         try:

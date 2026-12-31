@@ -13,7 +13,7 @@ stops instead of guessing.
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from time import perf_counter
 
@@ -68,6 +68,9 @@ class SegmentedResult:
     latency_ms: float | None
     outcomes: tuple[str, ...] = ()
     timeouts: tuple[str, ...] = ()
+    # The exchange may succeed while the adapter keeps the manual framing: it
+    # is then the caller's business to stop using this session.
+    restore_failed: bool = False
 
     @property
     def ok(self) -> bool:
@@ -124,19 +127,26 @@ class SegmentedGroupRead:
         for command in ("ATCAF0", "ATSH7E0", "ATCRA7E8"):
             if await driver.ssm_caf0_config_command(command, _owner=owner) != ("OK",):
                 raise ElmProtocolError("Manual framing configuration refused")
+        restored = True
+        result: SegmentedResult | None = None
         try:
             driver._bind_ssm_frames(
                 owner, frozenset(frame_hex(frame) for frame in self._frames)
             )
-            return await self._exchange()
+            result = await self._exchange()
         finally:
             try:
                 await driver.ssm_caf0_config_command(TIMEOUT_RESTORE, _owner=owner)
                 await driver.ssm_caf0_config_command("ATCAF1", _owner=owner)
-            except (Exception, asyncio.CancelledError):  # noqa: BLE001,S110
-                # The answer is already known; a failed restore closes the door
-                # for later single reads, which the caller must notice.
-                pass
+            except (Exception, asyncio.CancelledError):  # noqa: BLE001
+                # The answer is already known, but the adapter is left in manual
+                # framing: the caller has to see that and stop using the session.
+                restored = False
+        if result is None:  # pragma: no cover - _exchange always returns or raises
+            raise ElmProtocolError("Segmented exchange produced no result")
+        if not restored:
+            return replace(result, restore_failed=True)
+        return result
 
     async def _exchange(self) -> SegmentedResult:
         first, *rest = self._frames

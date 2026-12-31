@@ -149,6 +149,8 @@ def _print_summary(report: dict[str, Any]) -> None:
                 overruns=summary["overruns"],
             )
         )
+    if any(not sample.get("restored", True) for sample in samples):
+        print("внимание: адаптер не вернулся в ATCAF1; сессия закрыта")
     if report.get("error_code"):
         print(f"код ошибки: {report['error_code']}")
     for note in report.get("notes") or []:

@@ -36,6 +36,9 @@ exactly this order, be read in one exchange?
   read policy *and* the identity matches the one the policy is pinned to.
 * A grant containing one forbidden address is refused as a whole. There is no
   partial execution and no reordering.
+* A grant is a union of whole parameters. Naming one byte of a two-byte value
+  would drag in a byte nobody may assemble, so such a grant is refused as a
+  whole — `resolve` keeps only grants that cover every span they touch.
 * Five addresses cannot be expressed: the constructor refuses them, and so does
   `validate_group`.
 * Identical address sets in different orders are distinct grants; identical
@@ -44,6 +47,12 @@ exactly this order, be read in one exchange?
 The refusal happens in `SsmCanTransport.read_group` before the first byte is
 written: `ElmCommandRejected`. Nothing is sent to the adapter, so a refusal
 cannot be mistaken for an ECU failure.
+
+The framing layer `SegmentedGroupRead` holds no right of its own: it is the
+exchange, and the QA-03A command drives it deliberately without a policy. The
+right lives one level up, in `SsmCanTransport.read_group`; anything else that
+reaches the framing layer directly is outside the product path and is named as
+such wherever it appears.
 
 ## 3. Orders of operation
 
@@ -56,10 +65,13 @@ cannot be mistaken for an ECU failure.
    intermediate and the final timeout, sends the first frame, waits for the flow
    control, sends the continuations and the answer.
 5. Restoration in `finally`: `ATST 32` and `ATCAF1`, always, including the error
-   path. If restoration itself fails the session is closed, never reused.
+   path. If restoration itself fails, the session is closed at once, never
+   reused, and the result says so: `GroupReadResult.restored` is `False`. Values
+   that were already read are kept and marked unusable, because the adapter, not
+   the answer, is what failed.
 
 `GroupReadResult` is immutable: `addresses`, `status`, `values`, `frames_sent`,
-`latency_ms`, `outcomes`. `values` is `None` unless `status` is
+`latency_ms`, `outcomes`, `restored`. `values` is `None` unless `status` is
 `SegmentedStatus.OK`; `ok` is `status is SegmentedStatus.OK`. A failure is
 recorded, never retried, and never replaced by single reads — there is no
 automatic degradation.
@@ -97,8 +109,8 @@ it has bytes, most significant first, and is assembled after the exchange by
   guessed.
 * The right is over the span: `SsmGroupReadPolicy` takes the permitted addresses
   from `SsmReadPolicy.resolve_group_cover`, which returns the parameters of width
-  one and two that the capability block supports. Half of a wide parameter is
-  never a grant.
+  one and two that the capability block supports. A grant must be a union of whole
+  spans, so half of a wide parameter is never a grant.
 
 The single-read path keeps its own rule — `SsmReadPolicy.resolve` still returns
 one-byte parameters only — so D-05 is not widened. These are new names beside the
@@ -114,16 +126,24 @@ on a real ECU is a separate hardware check with its own decision.
 
 Latency of the group equals latency of the slowest single read plus a fraction
 of a millisecond: the exchange saves turnarounds, not the ECU response time.
-The smallest period between two group reads follows the rule "latency plus
-15 %", rounded up to a round number.
+The smallest period between two group reads is the worst measurement plus 5 %,
+rounded up to fifty milliseconds.
 
-| Addresses | Measured latency (QA-03A) | Smallest period | Rate |
-|---|---|---|---|
-| 2 | 211–234 ms | 250 ms | 4.0 Hz |
-| 3 | 224–252 ms | 300 ms | 3.3 Hz |
-| 4 | 331–338 ms | 400 ms | 2.5 Hz |
+| Addresses | Measured latency (QA-03A) | +5 % | Smallest period | Margin | Rate |
+|---|---|---|---|---|---|
+| 2 | 211–234 ms | 245.7 ms | 250 ms | 16 ms (6.8 %) | 4.0 Hz |
+| 3 | 224–252 ms | 264.6 ms | 300 ms | 48 ms (19 %) | 3.3 Hz |
+| 4 | 331–338 ms | 354.9 ms | 400 ms | 62 ms (18 %) | 2.5 Hz |
 
 These are the values QA-03B checks: an overrun is reported, not corrected.
+
+The first draft of this table said "latency plus 15 %", which the table itself
+does not satisfy for two addresses: 234 ms plus 15 % is 269.1 ms, more than
+250 ms. Review point P2-03 is therefore accepted as a mismatch between the rule
+and the numbers, not as an arithmetic slip. Whether two addresses keep 250 ms with
+a margin of 16 ms or move to 300 ms under the stricter rule is the owner's
+decision, because it changes the rate of the most common case; until then 250 ms
+stands and every overrun is reported.
 
 ## 6. Off by default, in three ways
 

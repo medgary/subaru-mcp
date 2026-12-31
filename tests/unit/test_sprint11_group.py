@@ -12,6 +12,7 @@ from subaru_mcp.ssm.group import (
     SsmGroupReadPolicy,
     validate_group,
 )
+from subaru_mcp.ssm.policy import SsmReadPolicy
 from subaru_mcp.ssm.segmented import SegmentedStatus
 from subaru_mcp.ssm.transport import SsmElmSession
 
@@ -280,3 +281,72 @@ async def test_group_policy_of_another_session_is_refused() -> None:
     driver = ElmDriver(AdapterTransport(BASE), timeout=5.0)
     with pytest.raises(TypeError):
         SsmElmSession(driver, policy=scripted_policy(), group_policy=policy)
+
+
+def test_a_failed_restore_is_visible_and_closes_the_session() -> None:
+    """The adapter may keep the manual framing; then the door has to close."""
+    transport, wire = _transport(
+        _policy((0xD9, 0xD8)),
+        {**TWO_ADDRESS_EXCHANGE, "ATST 32": "?"},
+    )
+
+    async def scenario() -> GroupReadResult:
+        await transport.initialize()
+        result = await transport.read_group([0xD9, 0xD8])
+        with pytest.raises(ElmProtocolError):
+            await transport.read_group([0xD9, 0xD8])
+        return result
+
+    result = asyncio.run(scenario())
+    assert result.ok is True
+    assert result.restored is False
+    assert wire.close_calls == 1
+
+
+def test_a_good_restore_is_reported() -> None:
+    transport, wire = _transport(_policy((0xD9, 0xD8)), dict(TWO_ADDRESS_EXCHANGE))
+
+    async def scenario() -> GroupReadResult:
+        await transport.initialize()
+        result = await transport.read_group([0xD9, 0xD8])
+        await transport.close()
+        return result
+
+    result = asyncio.run(scenario())
+    assert result.restored is True
+    assert wire.close_calls == 1
+
+
+def test_half_of_a_wide_parameter_is_not_a_grant() -> None:
+    """A grant naming one byte of a two-byte value is refused as a whole."""
+    from subaru_mcp.registry.model import (
+        Capability,
+        ParameterDefinition,
+        ParameterRegistry,
+        Priority,
+        Protocol,
+    )
+
+    wide = ParameterDefinition(
+        id="wide",
+        name="Wide",
+        description="two bytes",
+        protocol=Protocol.SSM,
+        address=0x10,
+        byte_length=2,
+        unit="count",
+        conversion="identity",
+        capability=Capability(8, 0),
+        priority=Priority.NORMAL,
+        target_hz=1.0,
+        source="synthetic",
+    )
+    read_policy = SsmReadPolicy(
+        ParameterRegistry((wide,)), IDENTITY.ssm_id, IDENTITY.rom_id
+    )
+    policy = SsmGroupReadPolicy(
+        read_policy=read_policy,
+        grants=frozenset({(0x10, 0x11), (0x10, 0x20)}),
+    )
+    assert policy.resolve(IDENTITY) == frozenset({(0x10, 0x11)})
+    assert policy.permits(IDENTITY, (0x10, 0x20)) is False

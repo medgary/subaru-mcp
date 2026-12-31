@@ -87,6 +87,36 @@ async def test_one_byte_address_alone_is_not_a_group() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_failed_restore_stops_the_run() -> None:
+    """The adapter keeps ATCAF0; the run says so instead of carrying on."""
+    ecu = VirtualEcu(
+        ssm_id=b"123", rom_id=b"ABCDE", capabilities=b"\xf0", memory=MEMORY
+    )
+    adapter = VirtualElm(ecu)
+    original = adapter.exchange
+
+    def refuse_restore(command: str) -> bytes:
+        if command == "ATST 32":
+            return b"ATST 32\r?\r>"
+        return original(command)
+
+    adapter.exchange = refuse_restore  # type: ignore[method-assign]
+    server = SimulatorServer(adapter)
+    await server.start()
+    try:
+        config = _config(server.port, "0x000007", "0x000008", repeat="3")
+        report = await run(
+            config, lambda: TcpTransport("127.0.0.1", server.port, timeout=5.0)
+        )
+    finally:
+        await server.close()
+    assert report["samples"][0]["restored"] is False
+    assert report["samples"][0]["values"] == ["0x00", "0x30"]
+    assert "stopped_after_failed_restore" in report["notes"]
+    assert len(report["samples"]) == 1
+
+
+@pytest.mark.asyncio
 async def test_an_address_outside_the_catalog_stops_the_run() -> None:
     report = await _run("0x000007", "0x00000B")
     assert report["status"] == "error"

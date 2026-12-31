@@ -68,6 +68,9 @@ class GroupReadResult:
     frames_sent: int
     latency_ms: float | None
     outcomes: tuple[str, ...]
+    # False means the adapter kept the manual framing: the session was closed
+    # and must not be used again, whatever the answer was.
+    restored: bool = True
 
     @property
     def ok(self) -> bool:
@@ -158,6 +161,10 @@ class SsmCanTransport:
             except (Exception, asyncio.CancelledError) as exc:
                 await preserve_cleanup(self._close, exc)
                 raise
+            if result.restore_failed:
+                # Leaving the adapter in manual framing would make every later
+                # read unreliable, so the door is closed rather than reused.
+                await self._close()
             return GroupReadResult(
                 addresses=result.addresses,
                 status=result.status,
@@ -165,6 +172,7 @@ class SsmCanTransport:
                 frames_sent=result.frames_sent,
                 latency_ms=result.latency_ms,
                 outcomes=result.outcomes,
+                restored=not result.restore_failed,
             )
 
     async def close(self) -> None:
