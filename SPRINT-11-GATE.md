@@ -99,6 +99,17 @@ git status --short
 * `mypy --python-version 3.12 --python-executable $q src`: то же самое для 3.12;
 * `git diff --check`: пусто; `git status --short` — только ожидаемые файлы.
 
+Прерванный `pip install` оставляет в корне каталог `pip-build-env-*` со
+сгенерированным `sitecustomize.py`. Проектного кода в нём нет, но `ruff check .`
+его видит и падает на нём. Поэтому:
+
+* такие каталоги удаляются перед воротами:
+  `Remove-Item -Recurse -Force .\pip-build-env-*`;
+* в `pyproject.toml` добавлен `extend-exclude = ["pip-build-env-*"]`, чтобы
+  повтор не зависел от того, прерывали ли установку. Это исключение
+  сгенерированного кода pip, а не проектного: область `ruff check .` остаётся
+  весь корень, включая `tools` (P3-01).
+
 ## 4a. Полученные свидетельства
 
 Логи `gate-313.txt` и `gate-312.txt` от 31.12.2026, машина владельца:
@@ -109,7 +120,15 @@ git status --short
 | 3.12 | `.venv\qa064\sdk`, Python 3.12.12 | `4022 passed` | 372,53 с |
 
 Ни `failed`, ни `errors`, ни предупреждений в логах нет. Прирост к линии Sprint
-10.2 (3859 passed) — 163 теста Sprint 11; числа на обеих версиях совпали.
+10.2 (3859 passed) — 163 теста Sprint 11; числа на обеих версиях совпали, и оба
+`--collect-only` дали те же 4022, то есть ни один тест не потерялся в прогоне.
+
+Инструменты (3.13.2): `pip check` и `mypy src` чисты, `mypy --python-version 3.12
+--python-executable` на 3.12.12 — 126 файлов без замечаний, `ruff format --check
+src tests docs tools` — 435 файлов, `git diff --check` пуст. Единственный
+красный пункт — `ruff check .` — падал на каталоге `pip-build-env-t2b7t_d4`,
+оставшемся от прерванного `pip install` в `.venv313`; к коду Sprint 11 он
+отношения не имеет (подробности в §4).
 
 ## 5. Что прислать
 
@@ -121,18 +140,18 @@ git status --short
 
 | Проверка | 3.13.2 (`.venv`) | 3.12.12 (`qa064\sdk`) |
 |---|---|---|
-| Версия `-VV` |  |  |
-| Путь импорта `subaru_mcp` |  |  |
-| `pytest --collect-only` |  |  |
+| Версия `-VV` | 3.13.2 | 3.12.12 |
+| Путь импорта `subaru_mcp` | `src\subaru_mcp\__init__.py` | `src\subaru_mcp\__init__.py` |
+| `pytest --collect-only` | 4022 | 4022 |
 | `pytest` — passed | 4022 | 4022 |
 | `pytest` — failed / errors | 0 / 0 | 0 / 0 |
 | Код возврата `pytest` | 0 | 0 |
-| `pip check` |  |  |
-| `ruff format --check src tests docs tools` |  |  |
-| `ruff check .` |  |  |
-| `mypy src` |  |  |
-| `mypy --python-version 3.12` |  |  |
-| `git diff --check` |  |  |
+| `pip check` | No broken requirements | No broken requirements |
+| `ruff format --check src tests docs tools` | 435 files already formatted | — |
+| `ruff check .` | ждёт повтора без `pip-build-env-*` | — |
+| `mypy src` | no issues, 126 файлов | — |
+| `mypy --python-version 3.12` | no issues, 126 файлов | — |
+| `git diff --check` | пусто | — |
 
 Решение владельца:
 
