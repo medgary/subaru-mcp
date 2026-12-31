@@ -9,7 +9,7 @@
 ```text
 Ты независимый ревьюер Sprint 11 в проекте Subaru MCP Diagnostics, не автор кода. Отвечай по-русски.
 
-Код: https://github.com/medgary/subaru-mcp, ветка arena/a31348d3-subaru-mcp, коммит 199f9c2 (репозиторий публичный). Если репозитория на диске нет: git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git.
+Код: https://github.com/medgary/subaru-mcp, ветка arena/a31348d3-subaru-mcp, коммит 0d3e9e1 (репозиторий публичный). Если репозитория на диске нет: git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git.
 
 Работай в корне репозитория subaru-mcp. Сначала проверь, что текущий HEAD — это коммит 1cf6414 ветки arena/a31348d3-subaru-mcp, а в дереве есть SPRINT-11-GROUP-REVIEW-TASK.md. Если это не так — остановись и скажи, чего не хватает. Ничего не меняй: ни код, ни тесты, ни документы, ни .gitignore; не коммить, не публикуй, не переключай ветку.
 
@@ -31,7 +31,7 @@
 ## Репозиторий и доступ
 
 Ветка уже на GitHub: `https://github.com/medgary/subaru-mcp`, ветка
-`arena/a31348d3-subaru-mcp`, HEAD `199f9c2`. Репозиторий публичный, поэтому
+`arena/a31348d3-subaru-mcp`, HEAD `0d3e9e1`. Репозиторий публичный, поэтому
 доступ давать не нужно — ни приглашение, ни токен.
 
 Забрать код одной командой:
@@ -41,7 +41,7 @@ git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-m
 ```
 
 Если ревьюер работает в том же рабочем каталоге, клонировать не нужно: хватает
-проверки `git rev-parse HEAD` на `199f9c2`.
+проверки `git rev-parse HEAD` на `0d3e9e1`.
 
 Ветку `master` ревьюеру не показывать и не сливать: Sprint 11 живёт только в
 `arena/a31348d3-subaru-mcp`, слияние в `master` — отдельное указание владельца.
