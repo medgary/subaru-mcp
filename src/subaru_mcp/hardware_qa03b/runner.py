@@ -22,7 +22,7 @@ from subaru_mcp.ssm.policy import SsmReadPolicy
 from subaru_mcp.ssm.transport import SsmElmSession
 from subaru_mcp.ssm.values import GroupValueError, assemble, expand_addresses
 
-SCHEMA = "qa03b/v1"
+SCHEMA = "qa03b/v2"
 ADAPTER_COMMANDS = ("ATE0", "ATL0", "ATS0")
 GROUP_PERIODS_MS: dict[int, int] = {2: 300, 3: 300, 4: 450}
 STATUS_OK = "ok"
@@ -83,6 +83,7 @@ def new_report(config: GroupConfig) -> dict[str, Any]:
         "samples": None,
         "summary": None,
         "notes": [],
+        "timings_requested": config.timings,
     }
 
 
@@ -170,6 +171,12 @@ def _sample(
         else [f"0x{v:02X}" for v in result.values],
         "assembled": assembled,
         "restored": result.restored,
+        # Frame-level view of the exchange and of the pause before it: what a
+        # series failure has to be explained with.
+        "timings": [[label, value] for label, value in result.timings],
+        "started_ms": None,
+        "exchange_end_ms": None,
+        "gap_ms": None,
     }
 
 
@@ -238,9 +245,11 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
         driver = await _open_driver(config, factory)
         transport = SsmCanTransport(SsmElmSession(driver, group_policy=policy))
         await transport.initialize()
+        previous_end: float | None = None
         for index in range(config.repeat):
             if index:
                 await asyncio.sleep(period_ms / 1000.0)
+            started_at_ms = (perf_counter() - started_at) * 1000.0
             try:
                 result = await transport.read_group(wire_addresses)
             except ElmCommandRejected:
@@ -248,7 +257,13 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
                 report["status"] = STATUS_ERROR
                 report["error_code"] = "group_not_permitted"
                 break
-            samples.append(_sample(result, definitions))
+            sample = _sample(result, definitions)
+            sample["started_ms"] = round(started_at_ms, 1)
+            sample["exchange_end_ms"] = round((perf_counter() - started_at) * 1000.0, 1)
+            if previous_end is not None:
+                sample["gap_ms"] = round(started_at_ms - previous_end, 1)
+            previous_end = sample["exchange_end_ms"]
+            samples.append(sample)
             if not result.ok:
                 # No fallback and no retry: one refusal ends the run.
                 report["notes"].append("stopped_after_failure")

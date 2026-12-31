@@ -53,3 +53,44 @@ async def _call(function, argv):
     import asyncio
 
     return await asyncio.get_running_loop().run_in_executor(None, function, argv)
+
+
+@pytest.mark.asyncio
+async def test_a_failed_read_prints_the_frame_marks(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    ecu = VirtualEcu(
+        ssm_id=b"123",
+        rom_id=b"ABCDE",
+        capabilities=b"\xf0",
+        memory={0x07: 0x00, 0x08: 0x30, 0x09: 0x80, 0x0A: 0x7E},
+    )
+    server = SimulatorServer(VirtualElm(ecu, group_fault="no_data_last"))
+    await server.start()
+    try:
+        code = await _call(
+            main,
+            [
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(server.port),
+                "--repeat",
+                "1",
+                "--accept-group-read",
+                "--address",
+                "0x000007",
+                "--address",
+                "0x000008",
+                "--address",
+                "0x000009",
+                "--address",
+                "0x00000A",
+            ],
+        )
+    finally:
+        await server.close()
+    out = capsys.readouterr().out
+    assert code == 1, out
+    assert "тайминги:" in out
+    assert "window:ATST FF" in out

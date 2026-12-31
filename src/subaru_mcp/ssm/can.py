@@ -71,6 +71,8 @@ class GroupReadResult:
     # False means the adapter kept the manual framing: the session was closed
     # and must not be used again, whatever the answer was.
     restored: bool = True
+    # Frame-level timestamps of this exchange, milliseconds from its start.
+    timings: tuple[tuple[str, float], ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -173,6 +175,7 @@ class SsmCanTransport:
                 latency_ms=result.latency_ms,
                 outcomes=result.outcomes,
                 restored=not result.restore_failed,
+                timings=result.timings,
             )
 
     async def close(self) -> None:

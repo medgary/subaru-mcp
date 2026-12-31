@@ -71,6 +71,11 @@ class SegmentedResult:
     # The exchange may succeed while the adapter keeps the manual framing: it
     # is then the caller's business to stop using this session.
     restore_failed: bool = False
+    # Frame-level timestamps in milliseconds from the start of the exchange:
+    # when the configuration finished, when each frame was sent, when the flow
+    # control and the answer came, which adapter window was set and when the
+    # restore ran. Empty unless the exchange reached the recorder.
+    timings: tuple[tuple[str, float], ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -123,62 +128,82 @@ class SegmentedGroupRead:
     async def read(self) -> SegmentedResult:
         driver = self._session.driver
         owner = self._session._owner
+        started = self._clock()
+        events: list[tuple[str, float]] = []
+
+        def mark(label: str) -> None:
+            events.append((label, round((self._clock() - started) * 1000.0, 1)))
+
         await self._session.configure_can()
         for command in ("ATCAF0", "ATSH7E0", "ATCRA7E8"):
             if await driver.ssm_caf0_config_command(command, _owner=owner) != ("OK",):
                 raise ElmProtocolError("Manual framing configuration refused")
+        mark("configured")
         restored = True
         result: SegmentedResult | None = None
         try:
             driver._bind_ssm_frames(
                 owner, frozenset(frame_hex(frame) for frame in self._frames)
             )
-            result = await self._exchange()
+            result = await self._exchange(mark)
         finally:
             try:
+                mark("restore_start")
                 await driver.ssm_caf0_config_command(TIMEOUT_RESTORE, _owner=owner)
+                mark("restore_timeout")
                 await driver.ssm_caf0_config_command("ATCAF1", _owner=owner)
+                mark("restore_caf1")
             except (Exception, asyncio.CancelledError):  # noqa: BLE001
                 # The answer is already known, but the adapter is left in manual
                 # framing: the caller has to see that and stop using the session.
                 restored = False
+                mark("restore_failed")
         if result is None:  # pragma: no cover - _exchange always returns or raises
             raise ElmProtocolError("Segmented exchange produced no result")
         if not restored:
-            return replace(result, restore_failed=True)
-        return result
+            result = replace(result, restore_failed=True)
+        return replace(result, timings=tuple(events))
 
-    async def _exchange(self) -> SegmentedResult:
+    async def _exchange(self, mark: Callable[[str], None]) -> SegmentedResult:
         first, *rest = self._frames
         sent_at = self._clock()
         try:
             lines = await self._send(frame_hex(first))
+            mark("first_answered")
         except ElmResponseError as error:
             status = (
                 SegmentedStatus.REJECTED
                 if str(error) == "?"
                 else SegmentedStatus.NO_FLOW_CONTROL
             )
+            mark(f"first_{'rejected' if str(error) == '?' else 'no_data'}")
             return self._result(status)
         except (ElmProtocolError, TimeoutError):
+            mark("first_timeout")
             return self._result(SegmentedStatus.NO_FLOW_CONTROL)
 
         try:
             flow = parse_flow_control(parse_frame_line(lines[0]))
         except IsotpError:
+            mark("first_bad_answer")
             return self._result(SegmentedStatus.BAD_ANSWER)
+        mark("flow_control")
         if flow.status is FlowStatus.WAIT:
+            mark("flow_wait")
             return self._result(SegmentedStatus.FLOW_CONTROL_WAIT, flow_control=flow)
         if flow.status is FlowStatus.OVERFLOW:
+            mark("flow_overflow")
             return self._result(
                 SegmentedStatus.FLOW_CONTROL_OVERFLOW, flow_control=flow
             )
         if self._clock() - sent_at > self._window:
+            mark("window_missed")
             return self._result(SegmentedStatus.WINDOW_MISSED, flow_control=flow)
 
         if flow.block_size and len(rest) > 1:
             # The ECU wants another flow control inside the transfer; refuse
             # instead of sending a frame it is not ready for.
+            mark("flow_block")
             return self._result(SegmentedStatus.FLOW_CONTROL_BLOCK, flow_control=flow)
 
         separation = flow.separation_seconds
@@ -197,13 +222,17 @@ class SegmentedGroupRead:
             if not timeouts or timeouts[-1] != wanted:
                 await self._set_timeout(wanted)
                 timeouts.append(wanted)
+                mark(f"window:{wanted}")
+            mark(f"frame{index + 1}_sent")
             try:
                 answer = await self._send(frame_hex(frame))
                 outcomes.append("answered")
+                mark(f"frame{index + 1}_answered")
             except ElmEmptyResponse:
                 # The adapter saw a prompt without a data line: nothing came
                 # back for this frame, which is normal between continuations.
                 outcomes.append("silence")
+                mark(f"frame{index + 1}_silence")
                 answer = None
                 if final:
                     return self._result(
@@ -216,6 +245,7 @@ class SegmentedGroupRead:
                 # A silent gap between continuation frames is normal: the ECU
                 # only answers the completed request.
                 answer_outcome = "rejected" if str(error) == "?" else "no_data"
+                mark(f"frame{index + 1}_{answer_outcome}")
                 if final:
                     return self._result(
                         SegmentedStatus.REJECTED
@@ -231,6 +261,7 @@ class SegmentedGroupRead:
                 )
                 answer = None
             except (ElmProtocolError, TimeoutError):
+                mark(f"frame{index + 1}_timeout")
                 return self._result(
                     SegmentedStatus.NO_ANSWER,
                     flow_control=flow,
@@ -239,6 +270,7 @@ class SegmentedGroupRead:
                 )
             frames_sent += 1
         latency_ms = (self._clock() - sent_at) * 1000.0
+        mark("exchange_end")
         if answer is None:
             return self._result(
                 SegmentedStatus.NO_ANSWER,

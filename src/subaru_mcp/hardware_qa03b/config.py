@@ -51,6 +51,7 @@ class GroupConfig:
     addresses: tuple[int, ...]
     repeat: int
     output: Path | None
+    timings: bool = False
 
 
 class _Parser(argparse.ArgumentParser):
@@ -73,6 +74,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--address", action="append")
     parser.add_argument("--repeat", default=str(DEFAULT_REPEAT))
     parser.add_argument("--output")
+    parser.add_argument("--timings", action="store_true")
     parser.add_argument("--accept-group-read", action="store_true")
     parser.add_argument("--help", action="store_true")
     return parser
@@ -106,6 +108,7 @@ def parse_arguments(argv: Sequence[str]) -> GroupConfig:
         addresses=addresses,
         repeat=_repeat(namespace.repeat),
         output=output,
+        timings=bool(namespace.timings),
     )
 
 
@@ -143,7 +146,7 @@ def render_help() -> str:
         "      --address 0x000007 --address 0x000008\n"
         "      [--address 0x000009] [--address 0x00000A]\n"
         "      [--repeat 20] [--port 35000] [--timeout 5]\n"
-        "      [--output <absolute path>] --accept-group-read\n"
+        "      [--output <absolute path>] [--timings] --accept-group-read\n"
         "\n"
         "This runs the product path: the read policy is bound to the identity the\n"
         "ECU reports, and the group is only sent if the policy carries a grant for\n"
@@ -157,6 +160,9 @@ def render_help() -> str:
         "Ignition on, engine off. Stop on the first refusal.\n"
         "\n"
         "The report names no VIN and no ROM identifier: identity is a length and a\n"
+        "--timings prints frame-level marks for every read, not only the failed\n"
+        "ones. The report carries them either way.\n"
+        "\n"
         "truncated SHA-256 of the answer. Evidence stays out of Git: write it to\n"
         "any local directory, or to qa-evidence inside the project, which is\n"
         "ignored by version control.\n"

@@ -79,6 +79,25 @@ python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
 * `период 450 мс: соблюдён, превышений 0`;
 * `статус: ok`, код возврата `0`.
 
+## 3a. Диагностика: `--timings` и отчёт `qa03b/v2`
+
+Отчёт теперь несёт кадровые метки каждого чтения и паузы между ними:
+
+* `timings` — список пар `[метка, мс от начала обмена]`: `configured`,
+  `first_answered`, `flow_control`, `frame1_sent`, `frame1_no_data`,
+  `window:ATST 0A`, `window:ATST FF`, `exchange_end`, `restore_start`,
+  `restore_timeout`, `restore_caf1`, `restore_failed`;
+* `started_ms`, `exchange_end_ms` — границы обмена относительно начала прогона;
+* `gap_ms` — пауза от конца предыдущего обмена до начала этого;
+* `timings_requested` — был ли флаг `--timings`.
+
+На экран метки печатаются автоматически после отказа и для всех чтений при
+`--timings`. Для серии на четырёх адресах запускать так:
+
+```powershell
+python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 --address 0x000007 --address 0x000008 --address 0x000009 --address 0x00000A --repeat 10 --timings --accept-group-read
+```
+
 ## 4. Стоп-правила
 
 Остановиться и не повторять прогон, если в выводе появилось любое из:

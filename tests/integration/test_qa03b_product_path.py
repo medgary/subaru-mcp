@@ -57,6 +57,42 @@ async def test_two_addresses_through_the_product_path() -> None:
     assert first["status"] == "ok"
     assert report["identity"]["complete"] is True
     assert report["identity"]["declared_length"] == report["identity"]["received_bytes"]
+    # The second read has to keep the period after the first exchange ended, and
+    # every read carries its own frame marks.
+    second = report["samples"][1]
+    assert second["gap_ms"] is not None
+    assert report["period_ms"] - 1 <= second["gap_ms"]
+    assert second["started_ms"] > first["started_ms"]
+    assert first["timings"]
+
+
+async def _run_with_fault(fault: str, *addresses: str):
+    ecu = VirtualEcu(
+        ssm_id=b"123", rom_id=b"ABCDE", capabilities=CAPABILITIES, memory=MEMORY
+    )
+    server = SimulatorServer(VirtualElm(ecu, group_fault=fault))
+    await server.start()
+    try:
+        config = _config(server.port, *addresses, repeat="1")
+        return await run(
+            config,
+            lambda: TcpTransport("127.0.0.1", server.port, timeout=5.0),
+        )
+    finally:
+        await server.close()
+
+
+@pytest.mark.asyncio
+async def test_a_lost_answer_names_the_window_that_expired() -> None:
+    report = await _run_with_fault(
+        "no_data_last", "0x000007", "0x000008", "0x000009", "0x00000A"
+    )
+    assert report["status"] == "error"
+    assert report["notes"] == ["stopped_after_failure"]
+    sample = report["samples"][0]
+    labels = [label for label, _ in sample["timings"]]
+    assert "frame2_no_data" in labels
+    assert labels.index("window:ATST FF") < labels.index("frame2_no_data")
 
 
 @pytest.mark.asyncio

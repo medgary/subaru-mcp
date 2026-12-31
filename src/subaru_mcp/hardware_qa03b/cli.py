@@ -79,6 +79,17 @@ def _main(argv: Sequence[str] | None) -> int:
     return 0 if status_ok(report) else 1
 
 
+def _print_timings(sample: dict[str, Any], *, always: bool) -> None:
+    """Frame marks of one read: always after a failure, otherwise on request."""
+    timings = sample.get("timings") or []
+    if not timings or (sample.get("status") == "ok" and not always):
+        return
+    marks = " ".join(f"{label}@{value}" for label, value in timings)
+    gap = sample.get("gap_ms")
+    prefix = "" if gap is None else f"пауза {gap} мс, "
+    print(f"     тайминги: {prefix}{marks}")
+
+
 def _print_summary(report: dict[str, Any]) -> None:
     print("QA-03B · групповое чтение продуктовым путём")
     identity = report.get("identity")
@@ -126,6 +137,7 @@ def _print_summary(report: dict[str, Any]) -> None:
                 outcomes="" if not outcomes else " (" + " → ".join(outcomes) + ")",
             )
         )
+        _print_timings(sample, always=bool(report.get("timings_requested")))
     summary = report.get("summary")
     if summary is not None:
         print(
