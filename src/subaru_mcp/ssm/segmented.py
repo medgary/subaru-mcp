@@ -1,0 +1,231 @@
+"""Read a group of SSM2 addresses through manual ISO 15765-2 segmentation.
+
+The measured adapter refuses a body longer than seven bytes in ``ATCAF1`` and
+accepts the same bytes as first and continuation frames in ``ATCAF0``. The ECU
+answers the first frame with a flow control and keeps that window for about a
+second, so the continuation has to follow at once.
+
+The operation is deliberately narrow: two to four one-byte addresses, one
+exchange, no repetitions, no automatic fallback to the single-read path. When
+the ECU asks to wait, reports an overflow, or answers too late, the exchange
+stops instead of guessing.
+"""
+
+import asyncio
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from time import perf_counter
+
+from subaru_mcp.elm.driver import ElmProtocolError, ElmResponseError
+from subaru_mcp.ssm.codec import SsmCodecError, decode_read, encode_read
+from subaru_mcp.ssm.isotp import (
+    FlowControl,
+    FlowStatus,
+    IsotpError,
+    encode_frames,
+    frame_hex,
+    parse_flow_control,
+    parse_frame_line,
+    parse_single_frame,
+)
+from subaru_mcp.ssm.transport import SsmElmSession
+
+MIN_SEGMENTED_ADDRESSES = 2
+MAX_SEGMENTED_ADDRESSES = 4
+FLOW_CONTROL_WINDOW_SECONDS = 0.9
+
+
+class SegmentedStatus(StrEnum):
+    OK = "ok"
+    REJECTED = "rejected"
+    NO_FLOW_CONTROL = "no_flow_control"
+    FLOW_CONTROL_WAIT = "flow_control_wait"
+    FLOW_CONTROL_OVERFLOW = "flow_control_overflow"
+    FLOW_CONTROL_BLOCK = "flow_control_block"
+    WINDOW_MISSED = "window_missed"
+    NO_ANSWER = "no_answer"
+    BAD_ANSWER = "bad_answer"
+
+
+@dataclass(frozen=True)
+class SegmentedResult:
+    status: SegmentedStatus
+    addresses: tuple[int, ...]
+    values: bytes
+    frames_sent: int
+    flow_control: FlowControl | None
+    latency_ms: float | None
+
+    @property
+    def ok(self) -> bool:
+        return self.status is SegmentedStatus.OK
+
+
+def _validated_addresses(addresses: Sequence[int]) -> tuple[int, ...]:
+    if not isinstance(addresses, Sequence) or isinstance(
+        addresses, (str, bytes, bytearray)
+    ):
+        raise SsmCodecError("Expected a sequence of integer addresses")
+    ordered = tuple(addresses)
+    if not MIN_SEGMENTED_ADDRESSES <= len(ordered) <= MAX_SEGMENTED_ADDRESSES:
+        raise SsmCodecError(
+            f"Expected {MIN_SEGMENTED_ADDRESSES} to {MAX_SEGMENTED_ADDRESSES} addresses"
+        )
+    if len(set(ordered)) != len(ordered):
+        raise SsmCodecError("Expected distinct addresses")
+    for address in ordered:
+        if type(address) is not int or not 0 <= address <= 0xFFFFFF:
+            raise SsmCodecError("Expected a 24-bit integer address")
+    return ordered
+
+
+class SegmentedGroupRead:
+    """One manual multi-frame read over an already configured CAN session."""
+
+    def __init__(
+        self,
+        session: SsmElmSession,
+        addresses: Sequence[int],
+        *,
+        window: float = FLOW_CONTROL_WINDOW_SECONDS,
+        clock: Callable[[], float] = perf_counter,
+    ) -> None:
+        if not 0 < window <= 5:
+            raise ValueError("window must be positive and short")
+        self._addresses = _validated_addresses(addresses)
+        if not isinstance(session, SsmElmSession):
+            raise TypeError("Expected an SSM adapter session")
+        self._session = session
+        self._frames = encode_frames(encode_read(list(self._addresses)))
+        self._window = window
+        self._clock = clock
+
+    @property
+    def frames(self) -> tuple[bytes, ...]:
+        return self._frames
+
+    async def read(self) -> SegmentedResult:
+        driver = self._session.driver
+        owner = self._session._owner
+        await self._session.configure_can()
+        for command in ("ATCAF0", "ATSH7E0", "ATCRA7E8"):
+            if await driver.ssm_caf0_config_command(command, _owner=owner) != ("OK",):
+                raise ElmProtocolError("Manual framing configuration refused")
+        try:
+            driver._bind_ssm_frames(
+                owner, frozenset(frame_hex(frame) for frame in self._frames)
+            )
+            return await self._exchange()
+        finally:
+            try:
+                await driver.ssm_caf0_config_command("ATCAF1", _owner=owner)
+            except (Exception, asyncio.CancelledError):  # noqa: BLE001,S110
+                # The answer is already known; a failed restore closes the door
+                # for later single reads, which the caller must notice.
+                pass
+
+    async def _exchange(self) -> SegmentedResult:
+        first, *rest = self._frames
+        sent_at = self._clock()
+        try:
+            lines = await self._send(frame_hex(first))
+        except ElmResponseError as error:
+            status = (
+                SegmentedStatus.REJECTED
+                if str(error) == "?"
+                else SegmentedStatus.NO_FLOW_CONTROL
+            )
+            return self._result(status)
+        except (ElmProtocolError, TimeoutError):
+            return self._result(SegmentedStatus.NO_FLOW_CONTROL)
+
+        try:
+            flow = parse_flow_control(parse_frame_line(lines[0]))
+        except IsotpError:
+            return self._result(SegmentedStatus.BAD_ANSWER)
+        if flow.status is FlowStatus.WAIT:
+            return self._result(SegmentedStatus.FLOW_CONTROL_WAIT, flow_control=flow)
+        if flow.status is FlowStatus.OVERFLOW:
+            return self._result(
+                SegmentedStatus.FLOW_CONTROL_OVERFLOW, flow_control=flow
+            )
+        if self._clock() - sent_at > self._window:
+            return self._result(SegmentedStatus.WINDOW_MISSED, flow_control=flow)
+
+        if flow.block_size and len(rest) > 1:
+            # The ECU wants another flow control inside the transfer; refuse
+            # instead of sending a frame it is not ready for.
+            return self._result(SegmentedStatus.FLOW_CONTROL_BLOCK, flow_control=flow)
+
+        separation = flow.separation_seconds
+        frames_sent = 1
+        answer: tuple[str, ...] | None = None
+        for index, frame in enumerate(rest):
+            if separation:
+                await asyncio.sleep(separation)
+            final = index == len(rest) - 1
+            try:
+                answer = await self._send(frame_hex(frame))
+            except ElmResponseError as error:
+                # A silent gap between continuation frames is normal: the ECU
+                # only answers the completed request.
+                if final or str(error) != "NO DATA":
+                    return self._result(
+                        SegmentedStatus.NO_ANSWER,
+                        flow_control=flow,
+                        frames_sent=frames_sent,
+                    )
+                answer = None
+            except (ElmProtocolError, TimeoutError):
+                return self._result(
+                    SegmentedStatus.NO_ANSWER,
+                    flow_control=flow,
+                    frames_sent=frames_sent,
+                )
+            frames_sent += 1
+        latency_ms = (self._clock() - sent_at) * 1000.0
+        if answer is None:
+            return self._result(
+                SegmentedStatus.NO_ANSWER, flow_control=flow, frames_sent=frames_sent
+            )
+        try:
+            body = parse_single_frame(parse_frame_line(answer[0]))
+            decode_read(body, count=len(self._addresses))
+        except (IsotpError, SsmCodecError):
+            return self._result(
+                SegmentedStatus.BAD_ANSWER,
+                flow_control=flow,
+                frames_sent=frames_sent,
+                latency_ms=latency_ms,
+            )
+        return SegmentedResult(
+            status=SegmentedStatus.OK,
+            addresses=self._addresses,
+            values=body[1:],
+            frames_sent=frames_sent,
+            flow_control=flow,
+            latency_ms=latency_ms,
+        )
+
+    async def _send(self, frame: str) -> tuple[str, ...]:
+        return await self._session.driver.ssm_can_frame(
+            frame, _owner=self._session._owner
+        )
+
+    def _result(
+        self,
+        status: SegmentedStatus,
+        *,
+        flow_control: FlowControl | None = None,
+        frames_sent: int = 1,
+        latency_ms: float | None = None,
+    ) -> SegmentedResult:
+        return SegmentedResult(
+            status=status,
+            addresses=self._addresses,
+            values=b"",
+            frames_sent=frames_sent,
+            flow_control=flow_control,
+            latency_ms=latency_ms,
+        )
