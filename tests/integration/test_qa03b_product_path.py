@@ -1,0 +1,93 @@
+"""QA-03B runs the product path itself, twice: on two addresses and on four."""
+
+import pytest
+
+from subaru_mcp.hardware_qa03b.config import parse_arguments
+from subaru_mcp.hardware_qa03b.runner import run, status_ok
+from subaru_mcp.simulator.ecu import VirtualEcu
+from subaru_mcp.simulator.elm import VirtualElm
+from subaru_mcp.simulator.server import SimulatorServer
+from subaru_mcp.transport.tcp import TcpTransport
+
+# Byte 8 of the capability block has to carry bits 7..4, as the catalog asks.
+CAPABILITIES = b"\xf0"
+MEMORY = {0x07: 0x00, 0x08: 0x30, 0x09: 0x80, 0x0A: 0x7E}
+
+
+def _config(port: int, *addresses: str, repeat: str = "2") -> object:
+    arguments = [
+        "--host",
+        "127.0.0.1",
+        "--port",
+        str(port),
+        "--repeat",
+        repeat,
+        "--accept-group-read",
+    ]
+    for address in addresses:
+        arguments += ["--address", address]
+    return parse_arguments(arguments)
+
+
+async def _run(*addresses: str, repeat: str = "2"):
+    ecu = VirtualEcu(
+        ssm_id=b"123", rom_id=b"ABCDE", capabilities=CAPABILITIES, memory=MEMORY
+    )
+    server = SimulatorServer(VirtualElm(ecu))
+    await server.start()
+    try:
+        config = _config(server.port, *addresses, repeat=repeat)
+        return await run(
+            config,
+            lambda: TcpTransport("127.0.0.1", server.port, timeout=5.0),
+        )
+    finally:
+        await server.close()
+
+
+@pytest.mark.asyncio
+async def test_two_addresses_through_the_product_path() -> None:
+    report = await _run("0x000007", "0x000008")
+    assert report["status"] == "ok", report
+    assert status_ok(report) is True
+    assert report["summary"]["ok"] == 2
+    assert report["period_ms"] == 250
+    first = report["samples"][0]
+    assert first["values"] == ["0x00", "0x30"]
+    assert first["status"] == "ok"
+    assert report["identity"]["complete"] is True
+    assert report["identity"]["declared_length"] == report["identity"]["received_bytes"]
+
+
+@pytest.mark.asyncio
+async def test_four_addresses_through_the_product_path() -> None:
+    report = await _run("0x000007", "0x000008", "0x000009", "0x00000A", repeat="1")
+    assert report["status"] == "ok", report
+    assert report["period_ms"] == 400
+    assert report["samples"][0]["values"] == ["0x00", "0x30", "0x80", "0x7E"]
+    assert report["samples"][0]["frames_sent"] == 3
+
+
+@pytest.mark.asyncio
+async def test_an_address_outside_the_catalog_stops_the_run() -> None:
+    report = await _run("0x000007", "0x00000B")
+    assert report["status"] == "error"
+    assert report["error_code"] == "address_outside_catalog"
+    assert report["samples"] is None
+
+
+@pytest.mark.asyncio
+async def test_no_report_carries_a_vin_or_a_raw_identity() -> None:
+    report = await _run("0x000007", "0x000008", repeat="1")
+    text = repr(report)
+    assert "123" not in str(report["identity"])
+    assert set(report["identity"]) == {
+        "declared_length",
+        "received_bytes",
+        "lines",
+        "buffer_full",
+        "padded",
+        "complete",
+        "sha256_16",
+    }
+    assert "VIN" not in text.upper()
