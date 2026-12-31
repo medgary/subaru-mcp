@@ -9,6 +9,8 @@
 ```text
 Ты независимый ревьюер Sprint 11 в проекте Subaru MCP Diagnostics, не автор кода. Отвечай по-русски.
 
+Код: https://github.com/medgary/subaru-mcp, ветка arena/a31348d3-subaru-mcp, коммит 199f9c2 (репозиторий публичный). Если репозитория на диске нет: git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git.
+
 Работай в корне репозитория subaru-mcp. Сначала проверь, что текущий HEAD — это коммит 1cf6414 ветки arena/a31348d3-subaru-mcp, а в дереве есть SPRINT-11-GROUP-REVIEW-TASK.md. Если это не так — остановись и скажи, чего не хватает. Ничего не меняй: ни код, ни тесты, ни документы, ни .gitignore; не коммить, не публикуй, не переключай ветку.
 
 Прочитай целиком SPRINT-11-GROUP-REVIEW-TASK.md, затем AGENTS.md, SPEC.md, SPRINT-11-GROUP-READ-START.md (разделы 2a, 6, 6a, 9a), SPRINT-11-GROUP-READ-SDD.md, docs/specs/ssm2-group-read.md, QA-03B-CHECKLIST.md и SPRINT-11-GATE.md. Основания: решения D-12…D-19, границы docs/architecture/ssm2-group-validation-2.md, лимиты D-05 в docs/specs/live-mcp.md.
@@ -25,6 +27,29 @@
 
 Сдай SPRINT-11-GROUP-REVIEW-REPORT.md: заголовок с версиями и временем прогона, таблица R-01…R-20, два вывода из раздела 4 задания, находки в формате P1/P2/P3 с файлом:строкой и командой воспроизведения, раздел «Отклонения, требующие решения владельца», SHA-256 проверенных файлов и вердикт «к приёмке готов / не готов». Приёмку, QA-03B и любые аппаратные шаги не объявляй.
 ```
+
+## Репозиторий и доступ
+
+Ветка уже на GitHub: `https://github.com/medgary/subaru-mcp`, ветка
+`arena/a31348d3-subaru-mcp`, HEAD `199f9c2`. Репозиторий публичный, поэтому
+доступ давать не нужно — ни приглашение, ни токен.
+
+Забрать код одной командой:
+
+```bash
+git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git
+```
+
+Если ревьюер работает в том же рабочем каталоге, клонировать не нужно: хватает
+проверки `git rev-parse HEAD` на `199f9c2`.
+
+Ветку `master` ревьюеру не показывать и не сливать: Sprint 11 живёт только в
+`arena/a31348d3-subaru-mcp`, слияние в `master` — отдельное указание владельца.
+
+Репозиторий публичный, поэтому в Git не попадает ничего из аппаратных
+свидетельств: ни отчётов QA-03B, ни `gate-312.txt`/`gate-313.txt`, ни VIN, ни
+ROM ID, ни сырых байтов идентичности. Это же правило связывает и ревьюера: в
+`SPRINT-11-GROUP-REVIEW-REPORT.md` идут хеши и длины, а не идентификаторы.
 
 ## Чего ждать от ревьюера
 
