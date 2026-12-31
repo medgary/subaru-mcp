@@ -93,14 +93,23 @@ def _print_summary(report: dict[str, Any]) -> None:
     status = report.get("status") or "error"
     print("QA-03A · ручная сегментация SSM2")
     identity = report.get("identity")
-    if identity is not None:
+    if identity is None:
+        print("идентичность: не получена, справка только")
+    else:
+        verdict = "полная" if identity["complete"] else "неполная"
+        declared = identity["declared_length"]
+        tail = "" if declared is None else f" из {declared}"
+        suffix = ", BUFFER FULL" if identity["buffer_full"] else ""
         print(
-            "идентичность: {length} байт, sha256[:16]={sha}".format(
-                length=identity["length"], sha=identity["sha256_16"]
+            "идентичность: {received}{tail} байт, {verdict}{suffix}, "
+            "sha256[:16]={sha}".format(
+                received=identity["received_bytes"],
+                tail=tail,
+                verdict=verdict,
+                suffix=suffix,
+                sha=identity["sha256_16"],
             )
         )
-    else:
-        print("идентичность: не получена")
     print("адреса: " + ", ".join(report.get("addresses") or []))
     flow = report.get("flow_control")
     if flow is not None:

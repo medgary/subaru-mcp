@@ -15,6 +15,8 @@ _IDENTITY = "EA A2 10 11 51 42 58 40 07 F3"
 
 _BASE: dict[str, str] = {
     "ATE0": "OK",
+    "ATL0": "OK",
+    "ATS0": "OK",
     "ATSP6": "OK",
     "ATCAF1": "OK",
     "ATCAF0": "OK",
@@ -74,7 +76,8 @@ def _answers(**extra: str) -> dict[str, str]:
 
 async def _read(addresses: list[int], transport: AdapterTransport, **kwargs: object):
     driver = ElmDriver(transport, timeout=5.0)
-    await driver.command("ATE0")
+    for command in ("ATE0", "ATL0", "ATS0"):
+        await driver.command(command)
     session = SsmElmSession(driver)
     read = SegmentedGroupRead(session, addresses, **kwargs)  # type: ignore[arg-type]
     result = await read.read()
@@ -98,7 +101,7 @@ async def test_group_of_two_reads_both_values() -> None:
     assert result.frames_sent == 2
     assert result.flow_control is not None and result.flow_control.block_size == 0
     assert result.latency_ms is not None
-    assert writes[:3] == ["ATE0", "ATSP6", "ATCAF1"]
+    assert writes[:5] == ["ATE0", "ATL0", "ATS0", "ATSP6", "ATCAF1"]
     assert "ATCAF0" in writes
     assert writes.index("ATCAF0") < writes.index("1008A80000000700")
     assert writes.index("1008A80000000700") < writes.index("2100080000000000")

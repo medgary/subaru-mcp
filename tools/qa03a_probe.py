@@ -117,7 +117,9 @@ class Probe:
             return None
         raw = self.read_raw(window)
         text = raw.decode("ascii", "replace").replace("\r", "\n")
-        lines = [ln.strip() for ln in text.split("\n") if ln.strip() and ln.strip() != ">"]
+        lines = [
+            ln.strip() for ln in text.split("\n") if ln.strip() and ln.strip() != ">"
+        ]
         if lines and lines[0].replace(" ", "").upper() == cmd.replace(" ", "").upper():
             lines = lines[1:]
         answer = " | ".join(lines)
@@ -278,6 +280,23 @@ def declared_length(text: str) -> int | None:
     return None
 
 
+def received_bytes(text: str) -> int:
+    total = 0
+    for index, part in enumerate(text.split(" | ")):
+        if index == 0:
+            continue
+        _label, separator, payload = part.partition(":")
+        if not separator:
+            continue
+        compact = payload.replace(" ", "")
+        total += sum(
+            1
+            for pos in range(0, len(compact) - 1, 2)
+            if all(ch in "0123456789ABCDEFabcdef" for ch in compact[pos : pos + 2])
+        )
+    return total
+
+
 def stage_identity(probe: Probe) -> None:
     probe.say("=== шаг 2: идентификация ECU (AA), ответ прячем ===")
     text = probe.command("AA", 6.0)
@@ -285,12 +304,23 @@ def stage_identity(probe: Probe) -> None:
     if kind != "IDENTITY":
         raise SystemExit(f"стоп: нет ответа на AA (класс {kind}), дальше не идём")
     size = declared_length(text)
+    received = received_bytes(text)
     digest = hashlib.sha256(text.encode()).hexdigest()[:16]
-    note = " (адаптер дописал BUFFER FULL, данные при этом полные)" if "BUFFER FULL" in text else ""
+    note = ", хвост BUFFER FULL" if "BUFFER FULL" in text else ""
     if size is None:
-        probe.say(f"identity: объявленная длина не разобрана, sha256[:16]={digest}{note}")
+        probe.say(
+            f"identity: объявленная длина не разобрана, принято {received} байт"
+            f"{note}, sha256[:16]={digest}"
+        )
+    elif received == size:
+        probe.say(
+            f"identity: {received} из {size} байт, полная{note}, sha256[:16]={digest}"
+        )
     else:
-        probe.say(f"identity: {size} байт, sha256[:16]={digest}{note}")
+        probe.say(
+            f"identity: принято {received} из {size} байт, ответ усечён{note},"
+            f" sha256[:16]={digest}"
+        )
     if probe.raw:
         probe.say("identity raw подавлен намеренно: показывает только --show-identity")
 
@@ -305,7 +335,9 @@ def stage_single(probe: Probe) -> None:
 
 
 def stage_group(probe: Probe) -> str:
-    probe.say(f"=== шаг 4: один групповой обмен N=2, тело {len(GROUP_BODY) // 2} байт ===")
+    probe.say(
+        f"=== шаг 4: один групповой обмен N=2, тело {len(GROUP_BODY) // 2} байт ==="
+    )
     text = probe.command(GROUP_BODY, 4.0, retry=False)
     kind = probe.classify(text)
     probe.say(f"результат группы: {kind} ({text or 'пусто'})")
@@ -343,7 +375,9 @@ def stage_manual(probe: Probe) -> None:
                 probe.say(f"< FC после ожидания: {extra}")
                 break
     if code != "30":
-        probe.say(f"FC не разрешает продолжение (код {code or 'нет'}); второй кадр не отправляем")
+        probe.say(
+            f"FC не разрешает продолжение (код {code or 'нет'}); второй кадр не отправляем"
+        )
         return
 
     started = time.monotonic()
@@ -366,15 +400,21 @@ def main() -> int:
         help="all: связь, идентификация, контроль, группа; diag: только проверка связи",
     )
     parser.add_argument("--diag", action="store_true", help="только проверка связи")
-    parser.add_argument("--scan", action="store_true", help="перебор терминаторов и задержек")
-    parser.add_argument("--manual", action="store_true", help="добавить ручную сегментацию")
+    parser.add_argument(
+        "--scan", action="store_true", help="перебор терминаторов и задержек"
+    )
+    parser.add_argument(
+        "--manual", action="store_true", help="добавить ручную сегментацию"
+    )
     parser.add_argument(
         "--i-accept-manual-framing",
         action="store_true",
         help="подтверждение, что ручные кадры разрешены владельцем",
     )
     parser.add_argument("--log", default="qa03a-probe.log")
-    parser.add_argument("--raw", action="store_true", help="печатать сырые байты ответов")
+    parser.add_argument(
+        "--raw", action="store_true", help="печатать сырые байты ответов"
+    )
     args = parser.parse_args()
 
     if args.scan:

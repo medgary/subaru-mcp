@@ -12,10 +12,13 @@ from subaru_mcp.hardware_qa03a.config import (
     parse_arguments,
     render_help,
 )
+from subaru_mcp.hardware_qa03a.identity import summarize_identity
 from subaru_mcp.hardware_qa03a.runner import new_report, run, status_ok
 
 _BASE: dict[str, str] = {
     "ATE0": "OK",
+    "ATL0": "OK",
+    "ATS0": "OK",
     "ATSP6": "OK",
     "ATCAF1": "OK",
     "ATCAF0": "OK",
@@ -223,11 +226,9 @@ async def test_runner_reports_the_group_answer() -> None:
     assert status_ok(report)
     assert report["values"] == ["0x00", "0x2F"]
     assert report["frames_sent"] == 2
-    assert report["identity"] == {
-        "length": 10,
-        "sha256_16": report["identity"]["sha256_16"],
-        "reported_ssm_id_length": 3,
-    }
+    assert report["identity"]["declared_length"] == 10
+    assert report["identity"]["received_bytes"] == 10
+    assert report["identity"]["complete"] is True
     assert len(report["identity"]["sha256_16"]) == 16
     assert report["flow_control"] == {
         "status": "continue",
@@ -248,16 +249,75 @@ async def test_runner_reports_a_refused_framing() -> None:
 
 
 @pytest.mark.asyncio
-async def test_runner_reports_missing_identity() -> None:
+async def test_missing_identity_does_not_block_the_group_read() -> None:
     answers = dict(_BASE)
     answers.pop("AA")
     report = await run(_config(), AdapterTransport(answers))  # type: ignore[arg-type]
-    assert report["status"] == "error"
-    assert report["error_code"] == "identity_failed"
+    assert status_ok(report)
     assert report["identity"] is None
+    assert report["values"] == ["0x00", "0x2F"]
+
+
+_TRUNCATED_IDENTITY = "\n".join(
+    ["069"]
+    + [
+        f"{index:X}: " + " ".join(["00"] * (6 if index == 0 else 7))
+        for index in range(14)
+    ]
+    + ["E: 00 00 00 00 00", "BUFFER FULL"]
+)
+
+
+@pytest.mark.asyncio
+async def test_truncated_identity_is_reported_not_fatal() -> None:
+    answers = dict(_BASE)
+    answers["AA"] = _TRUNCATED_IDENTITY
+    report = await run(_config(), AdapterTransport(answers))  # type: ignore[arg-type]
+    assert status_ok(report)
+    assert report["identity"]["declared_length"] == 105
+    assert report["identity"]["received_bytes"] == 102
+    assert report["identity"]["complete"] is False
+    assert report["identity"]["buffer_full"] is True
 
 
 def test_report_names_no_identifiers() -> None:
     report = new_report(_config())
     assert "rom_id" not in report and "vin" not in report
     assert report["addresses"] == ["0x000007", "0x000008"]
+
+
+def _identity_lines(
+    declared: int, per_line: list[int], tail: str | None = None
+) -> list[str]:
+    lines = [f"{declared:03X}"]
+    for index, size in enumerate(per_line):
+        lines.append(f"{index:X}: " + " ".join(["AB"] * size))
+    if tail is not None:
+        lines.append(tail)
+    return lines
+
+
+def test_complete_identity_of_105_bytes() -> None:
+    lines = _identity_lines(105, [6] + [7] * 14 + [1])
+    summary = summarize_identity(lines)
+    assert summary.declared_length == 105
+    assert summary.received_bytes == 105
+    assert summary.complete is True
+    assert summary.buffer_full is False
+
+
+def test_identity_without_spaces_is_counted() -> None:
+    lines = ["069", "0:" + "AB" * 6, "1:" + "CD" * 7, "2:" + "00" * 5, "BUFFER FULL"]
+    summary = summarize_identity(lines)
+    assert summary.declared_length == 105
+    assert summary.received_bytes == 18
+    assert summary.complete is False
+    assert summary.buffer_full is True
+
+
+def test_identity_digest_is_stable_and_short() -> None:
+    lines = _identity_lines(2, [2])
+    first = summarize_identity(lines)
+    second = summarize_identity(list(lines))
+    assert first.digest == second.digest
+    assert len(first.digest) == 16

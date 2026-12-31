@@ -3,20 +3,19 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any
 
 from subaru_mcp.elm.driver import ElmDriver
 from subaru_mcp.hardware_qa03a.config import SegmentedConfig
-from subaru_mcp.ssm.can import SsmCanTransport
-from subaru_mcp.ssm.codec import decode_init
+from subaru_mcp.hardware_qa03a.identity import summarize_identity
 from subaru_mcp.ssm.segmented import SegmentedGroupRead, SegmentedResult
 from subaru_mcp.ssm.transport import SsmElmSession
 from subaru_mcp.transport.tcp import TcpTransport
 
 SCHEMA = "qa03a/v1"
+ADAPTER_COMMANDS = ("ATE0", "ATL0", "ATS0")
 STATUS_ERROR = "error"
 STATUS_OK = "ok"
 
@@ -31,6 +30,7 @@ def new_report(config: SegmentedConfig) -> dict[str, Any]:
         "status": None,
         "error_code": None,
         "identity": None,
+        "identity_error": None,
         "addresses": [f"0x{address:06X}" for address in config.addresses],
         "frames_sent": None,
         "flow_control": None,
@@ -55,6 +55,10 @@ def _fail(report: dict[str, Any], started: datetime, code: str) -> dict[str, Any
     return report
 
 
+def _identity(lines: tuple[str, ...]) -> dict[str, object]:
+    return summarize_identity(lines).as_dict()
+
+
 def _fill(report: dict[str, Any], result: SegmentedResult) -> None:
     report["status"] = result.status.value
     report["frames_sent"] = result.frames_sent
@@ -74,15 +78,6 @@ def _fill(report: dict[str, Any], result: SegmentedResult) -> None:
     report["values"] = [f"0x{value:02X}" for value in result.values]
 
 
-def _identity(body: bytes) -> dict[str, Any]:
-    identity = decode_init(body, is_can=True)
-    return {
-        "length": len(body),
-        "sha256_16": hashlib.sha256(body).hexdigest()[:16],
-        "reported_ssm_id_length": len(identity.ssm_id),
-    }
-
-
 async def run(config: SegmentedConfig, transport: TcpTransport) -> dict[str, Any]:
     report = new_report(config)
     started = _now()
@@ -95,28 +90,30 @@ async def run(config: SegmentedConfig, transport: TcpTransport) -> dict[str, Any
 
     driver = ElmDriver(transport, timeout=config.timeout)
     try:
-        if await driver.command("ATE0") != ("OK",):
-            return _fail(report, started, "adapter_not_ok")
+        for command in ADAPTER_COMMANDS:
+            if await driver.command(command) != ("OK",):
+                return _fail(report, started, "adapter_not_ok")
     except (Exception, asyncio.CancelledError):  # noqa: BLE001 - fixed code
         return _fail(report, started, "adapter_not_ok")
 
     session = SsmElmSession(driver)
-    can = SsmCanTransport(session)
+    report["identity"] = None
     try:
-        try:
-            report["identity"] = _identity(await can.initialize())
-        except (Exception, asyncio.CancelledError):  # noqa: BLE001 - fixed code
-            return _fail(report, started, "identity_failed")
-        try:
-            result = await SegmentedGroupRead(session, config.addresses).read()
-        except (Exception, asyncio.CancelledError):  # noqa: BLE001 - fixed code
-            return _fail(report, started, "framing_failed")
-        _fill(report, result)
-    finally:
-        try:
-            await can.close()
-        except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001
-            report.setdefault("notes", []).append(type(error).__name__)
+        # Identity is context only: a truncated answer must not block the read.
+        report["identity"] = _identity(
+            await driver.ssm_can_initialize(_owner=session._owner)
+        )
+    except (Exception, asyncio.CancelledError):  # noqa: BLE001 - fixed code
+        report["identity_error"] = "identity_unavailable"
+    try:
+        result = await SegmentedGroupRead(session, config.addresses).read()
+    except (Exception, asyncio.CancelledError):  # noqa: BLE001 - fixed code
+        return _fail(report, started, "framing_failed")
+    _fill(report, result)
+    try:
+        await session.close()
+    except (Exception, asyncio.CancelledError) as error:  # noqa: BLE001
+        report.setdefault("notes", []).append(type(error).__name__)
     report["ended_utc"] = _now().isoformat()
     report["elapsed_ms"] = round(((perf_counter() - started_at) * 1000.0), 1)
     return report
