@@ -354,3 +354,42 @@ async def test_single_continuation_gets_the_long_window_only() -> None:
     assert result.status is SegmentedStatus.OK
     assert result.timeouts == ("ATST FF",)
     assert "ATST 0A" not in writes
+
+
+@pytest.mark.asyncio
+async def test_no_data_on_the_last_frame_is_not_called_a_rejection() -> None:
+    transport = AdapterTransport(
+        _answers(
+            **{
+                "100EA80000000700": "30 00 00 00 00 00 00 00",
+                "2100080000090000": "NO DATA",
+                "220A000000000000": "NO DATA",
+            }
+        )
+    )
+    result, _ = await _read([0x000007, 0x000008, 0x000009, 0x00000A], transport)
+    assert result.status is SegmentedStatus.NO_ANSWER
+    assert result.outcomes == ("flow_control", "silence", "no_data")
+
+
+@pytest.mark.asyncio
+async def test_refused_window_stops_the_exchange() -> None:
+    answers = _answers(**{"1008A80000000700": "30 00 00 00 00 00 00 00"})
+    answers["ATST FF"] = "?"
+    transport = AdapterTransport(answers)
+    driver = ElmDriver(transport, timeout=5.0)
+    for command in ("ATE0", "ATL0", "ATS0"):
+        await driver.command(command)
+    session = SsmElmSession(driver)
+    with pytest.raises(ElmProtocolError):
+        await SegmentedGroupRead(session, [0x000007, 0x000008]).read()
+    assert "2100080000000000" not in transport.writes
+    assert transport.writes[-1] == "ATCAF1", "framing is restored anyway"
+
+
+@pytest.mark.asyncio
+async def test_short_answer_at_the_first_frame_is_bad_answer() -> None:
+    transport = AdapterTransport(_answers(**{"1008A80000000700": "30 00 00 00"}))
+    result, _ = await _read([0x000007, 0x000008], transport)
+    assert result.status is SegmentedStatus.BAD_ANSWER
+    assert "2100080000000000" not in transport.writes

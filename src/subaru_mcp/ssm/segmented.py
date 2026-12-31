@@ -261,9 +261,12 @@ class SegmentedGroupRead:
         )
 
     async def _set_timeout(self, command: str) -> None:
-        answer = await self._session.driver.ssm_caf0_config_command(
-            command, _owner=self._session._owner
-        )
+        try:
+            answer = await self._session.driver.ssm_caf0_config_command(
+                command, _owner=self._session._owner
+            )
+        except ElmResponseError as exc:
+            raise ElmProtocolError("Adapter timeout was not accepted") from exc
         if answer != ("OK",):
             raise ElmProtocolError("Adapter timeout was not accepted")
 

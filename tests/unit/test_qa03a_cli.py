@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from subaru_mcp.hardware_qa03a.cli import main
+from subaru_mcp.hardware_qa03a.cli import _print_summary, main
 from subaru_mcp.hardware_qa03a.config import (
     ConfigurationError,
     HelpRequested,
@@ -353,3 +353,37 @@ def test_identity_digest_is_stable_and_short() -> None:
     second = summarize_identity(list(lines))
     assert first.digest == second.digest
     assert len(first.digest) == 16
+
+
+@pytest.mark.asyncio
+async def test_report_carries_outcomes_and_windows() -> None:
+    answers = dict(_BASE)
+    answers["100EA80000000700"] = "30 00 00 00 00 00 00 00"
+    answers["2100080000090000"] = "NO DATA"
+    answers["220A000000000000"] = "05 E8 00 2F 31 40 00 00"
+    report = await run(
+        _config(addresses=(0x000007, 0x000008, 0x000009, 0x00000A)),
+        AdapterTransport(answers),  # type: ignore[arg-type]
+    )
+    assert status_ok(report)
+    assert report["outcomes"] == ["flow_control", "silence", "answered"]
+    assert report["timeouts"] == ["ATST 0A", "ATST FF"]
+
+
+def test_summary_names_the_windows_and_the_failure(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    report = new_report(_config())
+    report.update(
+        {
+            "status": "no_answer",
+            "outcomes": ["flow_control", "silence", "no_data"],
+            "timeouts": ["ATST 0A", "ATST FF"],
+            "values": [],
+        }
+    )
+    _print_summary(report)
+    printed = capsys.readouterr().out
+    assert "FC → молчание → нет данных" in printed
+    assert "40 мс, 1020 мс" in printed
+    assert "статус: no_answer" in printed
