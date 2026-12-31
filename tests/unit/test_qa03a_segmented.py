@@ -172,7 +172,40 @@ async def test_silence_between_continuations_is_tolerated() -> None:
     assert result.status is SegmentedStatus.OK
     assert result.values == b"\x00\x2f\x31\x40"
     assert result.frames_sent == 3
+    assert result.outcomes == ("flow_control", "silence", "answered")
     assert writes.index("2100080000090000") < writes.index("220A000000000000")
+
+
+@pytest.mark.asyncio
+async def test_silence_on_the_last_frame_is_no_answer() -> None:
+    transport = AdapterTransport(
+        _answers(
+            **{
+                "100EA80000000700": "30 00 00 00 00 00 00 00",
+                "2100080000090000": "NO DATA",
+                "220A000000000000": "",
+            }
+        )
+    )
+    result, _ = await _read([0x000007, 0x000008, 0x000009, 0x00000A], transport)
+    assert result.status is SegmentedStatus.NO_ANSWER
+    assert result.outcomes == ("flow_control", "silence", "silence")
+
+
+@pytest.mark.asyncio
+async def test_rejection_on_the_last_frame_is_reported_as_rejected() -> None:
+    transport = AdapterTransport(
+        _answers(
+            **{
+                "100EA80000000700": "30 00 00 00 00 00 00 00",
+                "2100080000090000": "NO DATA",
+                "220A000000000000": "?",
+            }
+        )
+    )
+    result, _ = await _read([0x000007, 0x000008, 0x000009, 0x00000A], transport)
+    assert result.status is SegmentedStatus.REJECTED
+    assert result.outcomes == ("flow_control", "silence", "rejected")
 
 
 @pytest.mark.asyncio
@@ -258,3 +291,28 @@ def test_address_limits() -> None:
         SegmentedGroupRead("session", [0x000007, 0x000008])  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         SegmentedGroupRead(object(), [0x000007, 0x000008], window=0)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_silent_continuation_keeps_the_driver_alive() -> None:
+    transport = AdapterTransport(
+        _answers(
+            **{
+                "100EA80000000700": "30 00 00 00 00 00 00 00",
+                "2100080000090000": "",
+                "220A000000000000": "05 E8 00 2F 31 40 00 00",
+            }
+        )
+    )
+    result, _ = await _read([0x000007, 0x000008, 0x000009, 0x00000A], transport)
+    assert result.status is SegmentedStatus.OK
+    assert result.outcomes == ("flow_control", "silence", "answered")
+
+
+@pytest.mark.asyncio
+async def test_empty_answer_still_closes_a_plain_command() -> None:
+    transport = AdapterTransport(_answers(ATI=""))
+    driver = ElmDriver(transport, timeout=5.0)
+    with pytest.raises(ElmProtocolError):
+        await driver.command("ATI")
+    assert transport.connected is False

@@ -36,6 +36,7 @@ def new_report(config: SegmentedConfig) -> dict[str, Any]:
         "flow_control": None,
         "latency_ms": None,
         "values": None,
+        "outcomes": None,
     }
 
 
@@ -76,6 +77,7 @@ def _fill(report: dict[str, Any], result: SegmentedResult) -> None:
         }
     )
     report["values"] = [f"0x{value:02X}" for value in result.values]
+    report["outcomes"] = list(result.outcomes)
 
 
 async def run(config: SegmentedConfig, transport: TcpTransport) -> dict[str, Any]:

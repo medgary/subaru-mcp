@@ -229,6 +229,8 @@ async def test_runner_reports_the_group_answer() -> None:
     assert report["identity"]["declared_length"] == 10
     assert report["identity"]["received_bytes"] == 10
     assert report["identity"]["complete"] is True
+    assert report["identity"]["padded"] is False
+    assert report["outcomes"] == ["flow_control", "answered"]
     assert len(report["identity"]["sha256_16"]) == 16
     assert report["flow_control"] == {
         "status": "continue",
@@ -278,6 +280,33 @@ async def test_truncated_identity_is_reported_not_fatal() -> None:
     assert report["identity"]["received_bytes"] == 102
     assert report["identity"]["complete"] is False
     assert report["identity"]["buffer_full"] is True
+    assert report["identity"]["padded"] is False
+
+
+def test_padded_identity_counts_as_complete() -> None:
+    # The adapter on the reference car pads the last line with zeroes:
+    # 6 + 15*7 = 111 hex bytes against a declared length of 105.
+    lines = ["069"] + [
+        f"{index:X}: " + " ".join(["AB"] * (6 if index == 0 else 7))
+        for index in range(16)
+    ]
+    summary = summarize_identity(lines)
+    assert summary.declared_length == 105
+    assert summary.received_bytes == 105
+    assert summary.padded is True
+    assert summary.complete is False, "non-zero padding is not trustworthy"
+
+
+def test_zero_padding_of_the_last_line_is_accepted() -> None:
+    lines = ["069"]
+    lines.append("0: " + " ".join(["AB"] * 6))
+    for index in range(1, 15):
+        lines.append(f"{index:X}: " + " ".join(["AB"] * 7))
+    lines.append("F: AB " + " ".join(["00"] * 6))
+    summary = summarize_identity(lines)
+    assert summary.received_bytes == 105
+    assert summary.padded is True
+    assert summary.complete is True
 
 
 def test_report_names_no_identifiers() -> None:

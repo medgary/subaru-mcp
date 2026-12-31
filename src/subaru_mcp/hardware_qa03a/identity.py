@@ -1,4 +1,4 @@
-"""Informational identity summary; truncation is reported, not assumed away."""
+"""Informational identity summary; truncation and padding are both reported."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ class IdentitySummary:
     received_bytes: int
     lines: int
     buffer_full: bool
+    padded: bool
     complete: bool
     digest: str
 
@@ -26,16 +27,15 @@ class IdentitySummary:
             "received_bytes": self.received_bytes,
             "lines": self.lines,
             "buffer_full": self.buffer_full,
+            "padded": self.padded,
             "complete": self.complete,
             "sha256_16": self.digest,
         }
 
 
-def summarize_identity(lines: Sequence[str]) -> IdentitySummary:
-    """Count what arrived instead of trusting the declared length."""
-    ordered = tuple(lines)
+def _chunks(ordered: Sequence[str]) -> tuple[int | None, list[list[str]]]:
     declared: int | None = None
-    received = 0
+    payloads: list[list[str]] = []
     expected_index = 0
     for position, line in enumerate(ordered):
         text = line.strip()
@@ -46,17 +46,48 @@ def summarize_identity(lines: Sequence[str]) -> IdentitySummary:
         if not separator or label.strip().upper() != f"{expected_index:X}":
             continue
         expected_index += 1
-        received += len(_BYTE.findall(payload))
-    if len(ordered) == 1 and ":" not in ordered[0]:
+        payloads.append(_BYTE.findall(payload))
+    return declared, payloads
+
+
+def summarize_identity(lines: Sequence[str]) -> IdentitySummary:
+    """Count what arrived, allowing the trailing zero padding some adapters add."""
+    ordered = tuple(line.strip() for line in lines)
+    declared, payloads = _chunks(ordered)
+    if declared is None and len(ordered) == 1 and ":" not in ordered[0]:
         # A single line is a complete answer on its own; the count is implicit.
         received = len(_BYTE.findall(ordered[0]))
         declared = received or None
-    text = "\n".join(item.strip() for item in ordered)
+        complete = declared is not None
+        padded = False
+    else:
+        remaining = declared
+        received = 0
+        padded = False
+        non_zero_padding = False
+        for pairs in payloads:
+            if remaining is None:
+                received += len(pairs)
+                continue
+            take = max(0, min(len(pairs), remaining))
+            extra = pairs[take:]
+            if extra:
+                padded = True
+                if any(pair.upper() != "00" for pair in extra):
+                    non_zero_padding = True
+            received += take
+            remaining -= take
+        complete = (
+            declared is not None and received == declared and not non_zero_padding
+        )
     return IdentitySummary(
         declared_length=declared,
         received_bytes=received,
         lines=len(ordered),
-        buffer_full=any(item.strip().upper() == "BUFFER FULL" for item in ordered),
-        complete=declared is not None and declared == received,
-        digest=hashlib.sha256(text.encode("ascii", "replace")).hexdigest()[:16],
+        buffer_full=any(line.upper() == "BUFFER FULL" for line in ordered),
+        padded=padded,
+        complete=complete,
+        digest=hashlib.sha256(
+            "\n".join(ordered).encode("ascii", "replace")
+        ).hexdigest()[:16],
     )

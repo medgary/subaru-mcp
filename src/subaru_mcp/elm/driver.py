@@ -18,6 +18,10 @@ class ElmProtocolError(ElmError):
     pass
 
 
+class ElmEmptyResponse(ElmProtocolError):
+    """Prompt received without a data line; the stream is still synchronized."""
+
+
 class ElmResponseError(ElmError):
     pass
 
@@ -219,12 +223,18 @@ class ElmDriver:
                 # A complete, framed adapter error leaves the stream synchronized.
                 raise
             except (Exception, asyncio.CancelledError) as exc:
-                if self._owner is not None:
-                    self._retire()
-                try:
-                    await self.transport.close()
-                except (Exception, asyncio.CancelledError) as cleanup:  # noqa: BLE001
-                    exc.add_note(f"Cleanup failed: {cleanup!r}")
+                # A silent continuation frame is a normal part of a manual
+                # transfer: the prompt arrived, so the stream is synchronized
+                # and the exchange may go on.
+                if not (
+                    isinstance(exc, ElmEmptyResponse) and segmented_frame is not None
+                ):
+                    if self._owner is not None:
+                        self._retire()
+                    try:
+                        await self.transport.close()
+                    except (Exception, asyncio.CancelledError) as cleanup:  # noqa: BLE001
+                        exc.add_note(f"Cleanup failed: {cleanup!r}")
                 raise
 
     async def _read_response(self, command: str) -> tuple[str, ...]:
@@ -256,7 +266,7 @@ class ElmDriver:
             if line.strip() and line.strip() not in {command, "SEARCHING..."}
         )
         if not lines:
-            raise ElmProtocolError("Empty response")
+            raise ElmEmptyResponse("Empty response")
         if any(line in _ERRORS for line in lines):
             if len(lines) != 1:
                 raise ElmProtocolError("Mixed or multiple adapter error lines")

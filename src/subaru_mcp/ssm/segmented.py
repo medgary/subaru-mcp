@@ -17,7 +17,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from time import perf_counter
 
-from subaru_mcp.elm.driver import ElmProtocolError, ElmResponseError
+from subaru_mcp.elm.driver import (
+    ElmEmptyResponse,
+    ElmProtocolError,
+    ElmResponseError,
+)
 from subaru_mcp.ssm.codec import SsmCodecError, decode_read, encode_read
 from subaru_mcp.ssm.isotp import (
     FlowControl,
@@ -56,6 +60,7 @@ class SegmentedResult:
     frames_sent: int
     flow_control: FlowControl | None
     latency_ms: float | None
+    outcomes: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -160,6 +165,7 @@ class SegmentedGroupRead:
 
         separation = flow.separation_seconds
         frames_sent = 1
+        outcomes = ["flow_control"]
         answer: tuple[str, ...] | None = None
         for index, frame in enumerate(rest):
             if separation:
@@ -167,27 +173,48 @@ class SegmentedGroupRead:
             final = index == len(rest) - 1
             try:
                 answer = await self._send(frame_hex(frame))
-            except ElmResponseError as error:
-                # A silent gap between continuation frames is normal: the ECU
-                # only answers the completed request.
-                if final or str(error) != "NO DATA":
+                outcomes.append("answered")
+            except ElmEmptyResponse:
+                # The adapter saw a prompt without a data line: nothing came
+                # back for this frame, which is normal between continuations.
+                outcomes.append("silence")
+                answer = None
+                if final:
                     return self._result(
                         SegmentedStatus.NO_ANSWER,
                         flow_control=flow,
-                        frames_sent=frames_sent,
+                        frames_sent=frames_sent + 1,
+                        outcomes=tuple(outcomes),
                     )
+            except ElmResponseError as error:
+                # A silent gap between continuation frames is normal: the ECU
+                # only answers the completed request.
+                if final:
+                    return self._result(
+                        SegmentedStatus.REJECTED
+                        if str(error) == "?"
+                        else SegmentedStatus.NO_ANSWER,
+                        flow_control=flow,
+                        frames_sent=frames_sent + 1,
+                        outcomes=tuple(outcomes) + ("rejected",),
+                    )
+                outcomes.append("silence" if str(error) == "NO DATA" else "rejected")
                 answer = None
             except (ElmProtocolError, TimeoutError):
                 return self._result(
                     SegmentedStatus.NO_ANSWER,
                     flow_control=flow,
-                    frames_sent=frames_sent,
+                    frames_sent=frames_sent + 1,
+                    outcomes=tuple(outcomes) + ("timeout",),
                 )
             frames_sent += 1
         latency_ms = (self._clock() - sent_at) * 1000.0
         if answer is None:
             return self._result(
-                SegmentedStatus.NO_ANSWER, flow_control=flow, frames_sent=frames_sent
+                SegmentedStatus.NO_ANSWER,
+                flow_control=flow,
+                frames_sent=frames_sent,
+                outcomes=tuple(outcomes),
             )
         try:
             body = parse_single_frame(parse_frame_line(answer[0]))
@@ -198,6 +225,7 @@ class SegmentedGroupRead:
                 flow_control=flow,
                 frames_sent=frames_sent,
                 latency_ms=latency_ms,
+                outcomes=tuple(outcomes),
             )
         return SegmentedResult(
             status=SegmentedStatus.OK,
@@ -206,6 +234,7 @@ class SegmentedGroupRead:
             frames_sent=frames_sent,
             flow_control=flow,
             latency_ms=latency_ms,
+            outcomes=tuple(outcomes),
         )
 
     async def _send(self, frame: str) -> tuple[str, ...]:
@@ -220,6 +249,7 @@ class SegmentedGroupRead:
         flow_control: FlowControl | None = None,
         frames_sent: int = 1,
         latency_ms: float | None = None,
+        outcomes: tuple[str, ...] = ("flow_control",),
     ) -> SegmentedResult:
         return SegmentedResult(
             status=status,
@@ -228,4 +258,5 @@ class SegmentedGroupRead:
             frames_sent=frames_sent,
             flow_control=flow_control,
             latency_ms=latency_ms,
+            outcomes=outcomes,
         )

@@ -23,6 +23,13 @@ from subaru_mcp.transport.tcp import TcpTransport
 _INTERRUPTED = "QA-03A interrupted."
 _FAILED = "QA-03A failed; no values were read."
 _PUBLISH_FAILED = "QA-03A report publication failed."
+_OUTCOME_TEXT = {
+    "flow_control": "FC",
+    "answered": "ответ",
+    "silence": "молчание",
+    "rejected": "отказ",
+    "timeout": "таймаут",
+}
 _STATUS_TEXT = {
     "ok": "значения получены",
     "rejected": "адаптер или ECU ответили отказом",
@@ -99,7 +106,12 @@ def _print_summary(report: dict[str, Any]) -> None:
         verdict = "полная" if identity["complete"] else "неполная"
         declared = identity["declared_length"]
         tail = "" if declared is None else f" из {declared}"
-        suffix = ", BUFFER FULL" if identity["buffer_full"] else ""
+        notes = []
+        if identity.get("padded"):
+            notes.append("с паддингом")
+        if identity["buffer_full"]:
+            notes.append("BUFFER FULL")
+        suffix = "" if not notes else ", " + ", ".join(notes)
         print(
             "идентичность: {received}{tail} байт, {verdict}{suffix}, "
             "sha256[:16]={sha}".format(
@@ -124,6 +136,11 @@ def _print_summary(report: dict[str, Any]) -> None:
         latency = report.get("latency_ms")
         suffix = "" if latency is None else f", задержка {latency} мс"
         print(f"кадров отправлено: {report['frames_sent']}{suffix}")
+    outcomes = report.get("outcomes")
+    if outcomes:
+        print(
+            "кадры: " + " → ".join(_OUTCOME_TEXT.get(item, item) for item in outcomes)
+        )
     values = report.get("values")
     if values:
         print("значения: " + ", ".join(values))
