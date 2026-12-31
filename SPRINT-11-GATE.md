@@ -4,6 +4,17 @@
 проект требует 3.12 и старше. Ожидаемый результат — ноль падений и ноль ошибок
 сбора на обоих интерпретаторах, чистые `ruff`, `mypy` и `pip check`.
 
+Интерпретаторы уже есть в проекте, новые окружения не создаются и зависимости не
+переустанавливаются: обе целевые версии живут внутри `.venv`, поэтому `py -0p`
+их не показывает. Так же проходили ворота Sprint 10.2 — 3859 passed на 3.13.2 и
+на 3.12.12.
+
+| Роль | Путь | Версия |
+|---|---|---|
+| Основной | `.\.venv\Scripts\python.exe` | 3.13.2 |
+| Второй | `.\.venv\qa064\sdk\Scripts\python.exe` | 3.12.12 (Anaconda) |
+| Резервный | `.\.venv\qa064\core\Scripts\python.exe` | 3.12.12 |
+
 ## 1. Забрать изменения
 
 ```powershell
@@ -11,83 +22,105 @@ cd C:\Users\Admin\PycharmProjects\subaru-mcp
 git fetch origin arena/a31348d3-subaru-mcp
 git checkout FETCH_HEAD -- src tests docs `
   SPRINT-11-GROUP-READ-START.md SPRINT-11-GROUP-READ-SDD.md `
-  QA-03B-CHECKLIST.md SPRINT-11-GATE.md ROADMAP.md pyproject.toml
+  QA-03B-CHECKLIST.md SPRINT-11-GATE.md .gitignore
 git status --short
 ```
 
 Ожидаемо: в `git status` только изменённые и новые файлы этих путей, ветка не
 переключена, `.venv` не тронут.
 
-## 2. Проверить, что оба интерпретатора есть
+## 2. Проверить интерпретаторы и источник импорта
 
 ```powershell
-py -3.12 --version
-py -3.13 --version
+$p = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+$q = (Resolve-Path '.\.venv\qa064\sdk\Scripts\python.exe').Path
+& $p -VV
+& $q -VV
+& $p -c "import subaru_mcp; print(subaru_mcp.__file__)"
+& $q -c "import subaru_mcp; print(subaru_mcp.__file__)"
 ```
 
-Ожидаемо: `Python 3.12.x` и `Python 3.13.x`. Если какой-то версии нет — второй
-прогон откладывается, а не подменяется версией 3.11.
+Ожидаемо: `3.13.2` и `3.12.12`, а путь импорта ведёт в
+`...\subaru-mcp\src\subaru_mcp\__init__.py`. Если путь ведёт в `site-packages`
+или в `qa064\core`, прогон недействителен: проверяется дерево, а не старая
+установленная копия.
 
-## 3. Прогон на 3.12
+Каталоги `.venv312` и `.venv313` не нужны: если они остались после неудачных
+попыток создать отдельные окружения, их можно удалить. `.gitignore` их уже
+закрывает, в Git они не попадут.
+
+## 3. Полный прогон на обеих версиях
+
+`-W error` обязателен (предупреждения скрывают проблемы разбора),
+`-p no:cacheprovider` — чтобы прогон ничего не писал в дерево.
 
 ```powershell
-py -3.12 -m venv .venv312
-.\.venv312\Scripts\python -m pip install -q -U pip
-.\.venv312\Scripts\python -m pip install -q -e ".[dev]"
-.\.venv312\Scripts\python -m pytest -q 2>&1 | Tee-Object -FilePath gate-312.txt
-.\.venv312\Scripts\python -m ruff format --check src tests docs tools
-.\.venv312\Scripts\python -m ruff check .
-.\.venv312\Scripts\python -m mypy src
-.\.venv312\Scripts\python -m pip check
+& $p -m pytest --collect-only -q | Select-Object -Last 1
+& $p -m pytest -q -W error -p no:cacheprovider --tb=short 2>&1 |
+  Tee-Object -FilePath gate-313.txt | Select-Object -Last 20
+"pytest 3.13 exit $LASTEXITCODE"
+
+& $q -m pytest --collect-only -q | Select-Object -Last 1
+& $q -m pytest -q -W error -p no:cacheprovider --tb=short 2>&1 |
+  Tee-Object -FilePath gate-312.txt | Select-Object -Last 20
+"pytest 3.12 exit $LASTEXITCODE"
+```
+
+Ожидаемо: `0 failed`, `0 errors`, код возврата `0`, число `passed` равно числу
+из `--collect-only` того же интерпретатора и не меньше 3859 линии Sprint 10.2
+(плюс тесты Sprint 11). Числа на 3.13.2 и 3.12.12 должны совпасть между собой.
+
+## 4. Инструменты
+
+```powershell
+& $p -m pip check
+& $q -m pip check
+& $p -m ruff format --check src tests docs tools
+& $p -m ruff check .
+& $p -m mypy src
+& $p -m mypy --python-version 3.12 --python-executable $q src
+git diff --check
+git status --short
 ```
 
 Ожидаемо:
 
-* `pytest`: `0 failed, 0 errors`; число `passed` больше 3859 из Gate Sprint 10.2
-  на число тестов QA-03A и 88 новых тестов Sprint 11;
+* `pip check`: `No broken requirements found.` на обеих версиях;
 * `ruff format --check src tests docs tools`: `... files already formatted`.
   Весь корень не проверяется намеренно: `HARDWARE-QA-02-CODEX-REVIEW.md` не
   проходит форматирование кодового блока с момента приёмки QA-02, это
   унаследованное замечание, а не Sprint 11. Второе ревью нашло это расхождение
-  (P3-01) и предложило либо сузить и проверку, либо закрепить версию `ruff`;
+  (P3-01) и предложило либо сузить проверку, либо закрепить версию `ruff`;
   выбрано третье: проверка `ruff check` оставлена на весь корень, а
   `tools/qa03a_probe.py` приведён к правилам (`datetime.UTC`, `TimeoutError`,
   снятый лишний `noqa`) — поведение инструмента не менялось;
 * `ruff check .`: `All checks passed!` — на весь корень, включая `tools`;
 * `mypy src`: `Success: no issues found in ... source files`;
-* `pip check`: `No broken requirements found.`.
-
-## 4. Прогон на 3.13
-
-```powershell
-py -3.13 -m venv .venv313
-.\.venv313\Scripts\python -m pip install -q -U pip
-.\.venv313\Scripts\python -m pip install -q -e ".[dev]"
-.\.venv313\Scripts\python -m pytest -q 2>&1 | Tee-Object -FilePath gate-313.txt
-.\.venv313\Scripts\python -m ruff format --check src tests docs tools
-.\.venv313\Scripts\python -m ruff check .
-.\.venv313\Scripts\python -m mypy src
-.\.venv313\Scripts\python -m pip check
-```
-
-Ожидаемо то же, что в разделе 3.
+* `mypy --python-version 3.12 --python-executable $q src`: то же самое для 3.12;
+* `git diff --check`: пусто; `git status --short` — только ожидаемые файлы.
 
 ## 5. Что прислать
 
 Только два файла `gate-312.txt` и `gate-313.txt` (в них последняя строка pytest и
 итоги инструментов) либо последние двадцать строк каждого прогона. Файлы лежат
-вне Git: в репозиторий попадает результат, а не логи.
+вне Git: `.gitignore` закрывает `gate-*.txt`, репозиторий публичный.
 
 ## 6. Результат ворот
 
-| Проверка | 3.12 | 3.13 |
+| Проверка | 3.13.2 (`.venv`) | 3.12.12 (`qa064\sdk`) |
 |---|---|---|
+| Версия `-VV` |  |  |
+| Путь импорта `subaru_mcp` |  |  |
+| `pytest --collect-only` |  |  |
 | `pytest` — passed |  |  |
 | `pytest` — failed / errors |  |  |
-| `ruff format --check` |  |  |
-| `ruff check` |  |  |
-| `mypy src` |  |  |
+| Код возврата `pytest` |  |  |
 | `pip check` |  |  |
+| `ruff format --check src tests docs tools` |  |  |
+| `ruff check .` |  |  |
+| `mypy src` |  |  |
+| `mypy --python-version 3.12` |  |  |
+| `git diff --check` |  |  |
 
 Решение владельца:
 
