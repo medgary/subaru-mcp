@@ -161,16 +161,22 @@ class Probe:
         raise SystemExit(f"стоп: нет ответа на {cmd}")
 
     @staticmethod
-    def classify(text: str) -> str:
+    def looks_like_identity(text: str) -> bool:
+        return text.startswith("EA") or "0: EA" in text or "| 0: EA" in text
+
+    @classmethod
+    def classify(cls, text: str) -> str:
+        # Data first: a valid answer may carry a trailing status word such as
+        # BUFFER FULL, and that must not turn a good reply into a refusal.
+        if cls.looks_like_identity(text):
+            return "IDENTITY"
+        if text.startswith("E8"):
+            return "OK"
+        if text.startswith("DROP"):
+            return "DROP"
         for word in STOP_WORDS:
             if word in text:
                 return word
-        if text.startswith("DROP"):
-            return "DROP"
-        if text.startswith("E8"):
-            return "OK"
-        if text.startswith("EA"):
-            return "IDENTITY"
         return "OTHER"
 
 
@@ -196,6 +202,7 @@ def stage_scan(host: str, port: int, log: Path) -> None:
     say(f"=== перебор: {host}:{port} ===")
     for label, payload, delay, window in attempts:
         sock = None
+        closed = False
         try:
             sock = socket.create_connection((host, port), timeout=4)
             sock.settimeout(0.3)
@@ -214,13 +221,18 @@ def stage_scan(host: str, port: int, log: Path) -> None:
                     say(f"{label}: ошибка чтения {type(exc).__name__}")
                     break
                 if not piece:
-                    say(f"{label}: соединение закрыто адаптером")
+                    closed = True
                     break
                 chunks.append(piece)
                 if b">" in piece:
                     break
             data = b"".join(chunks)
-            verdict = "ОТВЕТ" if data.strip() else "тишина"
+            if data.strip():
+                verdict = "ОТВЕТ"
+            elif closed:
+                verdict = "тишина, соединение закрыто"
+            else:
+                verdict = "тишина"
             say(f"{label}: {verdict}, {len(data)} байт: {data!r}")
         except OSError as exc:
             say(f"{label}: не удалось подключиться ({type(exc).__name__}: {exc})")
@@ -259,15 +271,28 @@ def stage_link(probe: Probe) -> None:
     probe.say("канал настроен: ISO 15765-4 CAN 11/500, заголовок 7E0, приём 7E8")
 
 
+def declared_length(text: str) -> int | None:
+    head = text.split(" | ")[0].strip()
+    if len(head) == 3 and all(ch in "0123456789ABCDEF" for ch in head):
+        return int(head, 16)
+    return None
+
+
 def stage_identity(probe: Probe) -> None:
     probe.say("=== шаг 2: идентификация ECU (AA), ответ прячем ===")
-    text = probe.command("AA", 5.0)
-    if probe.classify(text) == "IDENTITY":
-        payload = text.split(" | ")[0].replace(" ", "")
-        digest = hashlib.sha256(payload.encode()).hexdigest()[:16]
-        probe.say(f"identity: длина {len(payload) // 2} байт, sha256[:16]={digest}")
+    text = probe.command("AA", 6.0)
+    kind = probe.classify(text)
+    if kind != "IDENTITY":
+        raise SystemExit(f"стоп: нет ответа на AA (класс {kind}), дальше не идём")
+    size = declared_length(text)
+    digest = hashlib.sha256(text.encode()).hexdigest()[:16]
+    note = " (адаптер дописал BUFFER FULL, данные при этом полные)" if "BUFFER FULL" in text else ""
+    if size is None:
+        probe.say(f"identity: объявленная длина не разобрана, sha256[:16]={digest}{note}")
     else:
-        raise SystemExit(f"стоп: нет ответа на AA ({text or 'пусто'}), дальше не идём")
+        probe.say(f"identity: {size} байт, sha256[:16]={digest}{note}")
+    if probe.raw:
+        probe.say("identity raw подавлен намеренно: показывает только --show-identity")
 
 
 def stage_single(probe: Probe) -> None:
