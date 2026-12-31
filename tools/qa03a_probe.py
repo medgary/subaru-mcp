@@ -313,24 +313,46 @@ def stage_group(probe: Probe) -> str:
 
 
 def stage_manual(probe: Probe) -> None:
+    """First frame, flow control and the continuation frame in one go.
+
+    The ECU drops a segmented transfer about a second after its flow control,
+    so the second frame must follow immediately rather than after a prompt.
+    """
     probe.say("=== шаг 5: ручная сегментация, ATCAF0 ===")
-    answer = input("Отправляем первый кадр ISO-TP вручную? Введите 'да': ").strip().lower()
+    answer = input("Отправляем кадры ISO-TP вручную? Введите 'да': ").strip().lower()
     if answer not in ("да", "yes", "y"):
         raise SystemExit("остановлено оператором")
     probe.command("ATCAF0", 1.5)
     probe.command("ATSH7E0", 1.5)
     probe.command("ATCRA7E8", 1.5)
-    probe.command("1008A80000000700", 2.0)  # PCI 10 08 + A8 00 00 00 07 00
-    time.sleep(0.3)
-    flow = probe.read_raw(2.0)
-    probe.say(f"< FC: {flow.decode('ascii', 'replace').strip() or '(нет)'}")
-    answer = input("Пришёл flow control и отправляем второй кадр? Введите 'да': ").strip().lower()
-    if answer not in ("да", "yes", "y"):
-        raise SystemExit("остановлено оператором")
-    probe.command("2100080000000000", 2.0)  # PCI 21 + 00 08 и паддинг
-    time.sleep(0.3)
-    tail = probe.read_raw(3.0)
-    probe.say(f"< ответ: {tail.decode('ascii', 'replace').strip() or '(нет)'}")
+
+    first = probe.command("1008A80000000700", 2.0)  # PCI 10 08 + A8 00 00 00 07 00
+    flow = first
+    if not flow.startswith(("30", "31", "32")):
+        extra = probe.read_raw(0.5).decode("ascii", "replace").strip()
+        if extra:
+            flow = extra.replace("\r", " ").strip()
+            probe.say(f"< FC отдельным чтением: {flow}")
+    code = flow[:2].upper()
+    if code == "31":  # wait frame
+        for _ in range(3):
+            time.sleep(0.05)
+            extra = probe.read_raw(0.5).decode("ascii", "replace").strip()
+            if extra[:2].upper() == "30":
+                code = "30"
+                probe.say(f"< FC после ожидания: {extra}")
+                break
+    if code != "30":
+        probe.say(f"FC не разрешает продолжение (код {code or 'нет'}); второй кадр не отправляем")
+        return
+
+    started = time.monotonic()
+    second = probe.command("2100080000000000", 3.0)  # PCI 21 + 00 08 и паддинг
+    probe.say(f"FF → CF: {(time.monotonic() - started) * 1000:.0f} мс")
+    if not second:
+        time.sleep(0.2)
+        second = probe.read_raw(3.0).decode("ascii", "replace").strip()
+    probe.say(f"ответ ECU: {second or '(нет)'}")
 
 
 def main() -> int:
