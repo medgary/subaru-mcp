@@ -43,7 +43,9 @@
   Python 3.12 (`sqlite3.connect(autocommit=...)`, PEP 695), новых падений нет;
 - `ruff check src tests tools` и `ruff format --check` — чисто; `mypy src --platform win32` —
   успех на 111 файлах. Без `--platform win32` единственная ошибка — `ctypes.WinDLL`
-  в `hardware/config.py` на Linux.
+  в `hardware/config.py` на Linux;
+- Gate владельца 31.12.2026 на целевых версиях: 3.13.2 и 3.12.12 — по
+  **3859 passed**, ruff, формат, `mypy` и `pip check` чисты.
 
 **Не подтверждено и подлежит проверке ревьюером:** полный Gate на Python 3.12.12
 и 3.13.2, заявленные в отчёте «3851 passed» на каждой версии, `mypy` на обоих
