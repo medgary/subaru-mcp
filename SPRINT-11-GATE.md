@@ -99,6 +99,18 @@ git status --short
 * `mypy --python-version 3.12 --python-executable $q src`: то же самое для 3.12;
 * `git diff --check`: пусто; `git status --short` — только ожидаемые файлы.
 
+## 4a. Полученные свидетельства
+
+Логи `gate-313.txt` и `gate-312.txt` от 31.12.2026, машина владельца:
+
+| Прогон | Интерпретатор | Итог | Время |
+|---|---|---|---|
+| 3.13 | `.venv`, Python 3.13.2 | `4022 passed` | 266,88 с |
+| 3.12 | `.venv\qa064\sdk`, Python 3.12.12 | `4022 passed` | 372,53 с |
+
+Ни `failed`, ни `errors`, ни предупреждений в логах нет. Прирост к линии Sprint
+10.2 (3859 passed) — 163 теста Sprint 11; числа на обеих версиях совпали.
+
 ## 5. Что прислать
 
 Только два файла `gate-312.txt` и `gate-313.txt` (в них последняя строка pytest и
@@ -112,9 +124,9 @@ git status --short
 | Версия `-VV` |  |  |
 | Путь импорта `subaru_mcp` |  |  |
 | `pytest --collect-only` |  |  |
-| `pytest` — passed |  |  |
-| `pytest` — failed / errors |  |  |
-| Код возврата `pytest` |  |  |
+| `pytest` — passed | 4022 | 4022 |
+| `pytest` — failed / errors | 0 / 0 | 0 / 0 |
+| Код возврата `pytest` | 0 | 0 |
 | `pip check` |  |  |
 | `ruff format --check src tests docs tools` |  |  |
 | `ruff check .` |  |  |
