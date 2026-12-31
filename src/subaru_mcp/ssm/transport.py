@@ -6,6 +6,7 @@ from typing import Protocol
 
 from subaru_mcp.elm.driver import ElmDriver, ElmProtocolError
 from subaru_mcp.ssm.codec import EcuIdentity
+from subaru_mcp.ssm.group import SsmGroupReadPolicy
 from subaru_mcp.ssm.policy import SsmReadPolicy
 
 _CAN_CONFIGURATION = ("ATSP6", "ATCAF1", "ATH0", "ATSH7E0", "ATCRA7E8")
@@ -28,11 +29,24 @@ class SsmElmSession:
     """Exclusive adapter session; the caller must not share its driver."""
 
     def __init__(
-        self, driver: ElmDriver, *, policy: SsmReadPolicy | None = None
+        self,
+        driver: ElmDriver,
+        *,
+        policy: SsmReadPolicy | None = None,
+        group_policy: SsmGroupReadPolicy | None = None,
     ) -> None:
         if policy is not None and not isinstance(policy, SsmReadPolicy):
             raise TypeError("Invalid SSM read policy")
+        if group_policy is not None and not isinstance(
+            group_policy, SsmGroupReadPolicy
+        ):
+            raise TypeError("Invalid SSM group read policy")
+        if group_policy is not None and policy is None:
+            policy = group_policy.read_policy
+        elif group_policy is not None and policy is not group_policy.read_policy:
+            raise TypeError("Group policy belongs to another read policy")
         self._policy = policy
+        self._group_policy = group_policy
         self._owner = object()
         driver._claim(self._owner)
         self.driver = driver
@@ -43,6 +57,16 @@ class SsmElmSession:
     @property
     def read_policy(self) -> SsmReadPolicy | None:
         return self._policy
+
+    @property
+    def group_policy(self) -> SsmGroupReadPolicy | None:
+        return self._group_policy
+
+    def permits_group(self, identity: EcuIdentity, addresses: tuple[int, ...]) -> bool:
+        """Group rights never follow from single-address rights."""
+        if self._group_policy is None:
+            return False
+        return self._group_policy.permits(identity, addresses)
 
     def _bind_reads(self, identity: EcuIdentity) -> None:
         if self._closed or self._configured is None:
