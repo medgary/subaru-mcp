@@ -42,7 +42,7 @@ async def test_the_summary_names_no_raw_identity(
     out = capsys.readouterr().out
     assert code == 0, out
     assert "QA-03B" in out
-    assert "период между чтениями: 250 мс" in out
+    assert "период между чтениями: 300 мс" in out
     assert "успешных чтений: 2 из 2" in out
     assert "sha256[:16]=" in out
     assert "ABCDE" not in out

@@ -126,24 +126,21 @@ on a real ECU is a separate hardware check with its own decision.
 
 Latency of the group equals latency of the slowest single read plus a fraction
 of a millisecond: the exchange saves turnarounds, not the ECU response time.
-The smallest period between two group reads is the worst measurement plus 5 %,
-rounded up to fifty milliseconds.
+The smallest period between two group reads is the worst measurement plus 15 %,
+rounded up to fifty milliseconds:
 
-| Addresses | Measured latency (QA-03A) | +5 % | Smallest period | Margin | Rate |
+| Addresses | Measured latency (QA-03A) | +15 % | Smallest period | Margin | Rate |
 |---|---|---|---|---|---|
-| 2 | 211–234 ms | 245.7 ms | 250 ms | 16 ms (6.8 %) | 4.0 Hz |
-| 3 | 224–252 ms | 264.6 ms | 300 ms | 48 ms (19 %) | 3.3 Hz |
-| 4 | 331–338 ms | 354.9 ms | 400 ms | 62 ms (18 %) | 2.5 Hz |
+| 2 | 211–234 ms | 269.1 ms | 300 ms | 66 ms (28 %) | 3.3 Hz |
+| 3 | 224–252 ms | 289.8 ms | 300 ms | 48 ms (19 %) | 3.3 Hz |
+| 4 | 331–338 ms | 388.7 ms | 400 ms | 62 ms (18 %) | 2.5 Hz |
 
 These are the values QA-03B checks: an overrun is reported, not corrected.
 
-The first draft of this table said "latency plus 15 %", which the table itself
-does not satisfy for two addresses: 234 ms plus 15 % is 269.1 ms, more than
-250 ms. Review point P2-03 is therefore accepted as a mismatch between the rule
-and the numbers, not as an arithmetic slip. Whether two addresses keep 250 ms with
-a margin of 16 ms or move to 300 ms under the stricter rule is the owner's
-decision, because it changes the rate of the most common case; until then 250 ms
-stands and every overrun is reported.
+Two addresses used to be listed with 250 ms, which the rule does not allow:
+234 ms plus 15 % is 269.1 ms. Review point P2-03 found the contradiction and the
+owner decided on 31.12.2026 (D-20) to follow the rule rather than the earlier
+number, so the two-address group reads at 3.3 Hz instead of 4.0 Hz.
 
 ## 6. Off by default, in three ways
 

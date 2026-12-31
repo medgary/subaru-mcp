@@ -51,7 +51,7 @@ async def test_two_addresses_through_the_product_path() -> None:
     assert report["status"] == "ok", report
     assert status_ok(report) is True
     assert report["summary"]["ok"] == 2
-    assert report["period_ms"] == 250
+    assert report["period_ms"] == 300
     first = report["samples"][0]
     assert first["values"] == ["0x00", "0x30"]
     assert first["status"] == "ok"
