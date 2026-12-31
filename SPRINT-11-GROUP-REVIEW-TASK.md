@@ -112,6 +112,56 @@ D-05?** Сравнить `SsmReadPolicy.resolve` до и после (`git show 8
 Решить, остаётся ли это инструментом проверки (как QA-03A) или фактически
 включателем продукта, и что это значит для решения SDD §10.1 о месте включателя.
 
+## 7. Дельта после первого ревью: что проверять в первую очередь
+
+Первое ревью прошло на `a2fc803`. Между ним и вершиной — `afd3399` (правки по
+замечаниям) и `fd23591` (исправление моего же теста). Дельта: 15 файлов,
++255 / −31. Полный обход R-01…R-20 остаётся обязательным, но эти пять мест —
+то, где автор менял код после чужого вердикта, и доверять им нельзя.
+
+| Место | Утверждение автора, которое надо опровергнуть или подтвердить |
+|---|---|
+| `src/subaru_mcp/ssm/segmented.py` | отказ `ATST 32`/`ATCAF1` больше не проглатывается: `SegmentedResult.restore_failed` истинно, остальное в результате не меняется |
+| `src/subaru_mcp/ssm/can.py` | при `restore_failed` сессия закрывается, `GroupReadResult.restored` ложно, значения сохраняются, повторный `read_group` бросает `ElmProtocolError` |
+| `src/subaru_mcp/ssm/group.py` | грант, задевающий половину диапазона, отвергается, даже когда все его адреса разрешены поодиночке |
+| `tests/` | новые тесты падают, если правку откатить — проверить мутацией, а не чтением |
+| `SPRINT-11-GATE.md` | область `ruff format --check` сужена до `src tests docs tools` из-за унаследованного файла; законно ли это, а не сокрытие |
+
+Мутационная проверка, которую автор уже прогнал (повторить независимо):
+
+```bash
+# 1. Убрать реакцию на отказ восстановления в can.py
+python - <<'EOF'
+import pathlib
+p = pathlib.Path("src/subaru_mcp/ssm/can.py"); t = p.read_text()
+p.write_text(t.replace("""            if result.restore_failed:
+                # Leaving the adapter in manual framing would make every later
+                # read unreliable, so the door is closed rather than reused.
+                await self._close()
+""", ""))
+EOF
+python -m pytest tests/unit/test_sprint11_group.py tests/integration/test_qa03b_product_path.py -q
+# ожидаемо: 2 падения
+
+# 2. Убрать правило целых диапазонов в group.py
+python - <<'EOF'
+import pathlib
+p = pathlib.Path("src/subaru_mcp/ssm/group.py"); t = p.read_text()
+p.write_text(t.replace("            if set(grant) <= permitted and _whole_spans(grant, spans)",
+                       "            if set(grant) <= permitted"))
+EOF
+python -m pytest tests/unit/test_sprint11_group.py -q
+# ожидаемо: 1 падение (в первой редакции теста падений не было — он был пустым)
+```
+
+После проверок вернуть файлы: `git checkout -- src tests`.
+
+Отдельно проверить, что сборка тестов не деградировала: `python -m pytest
+tests/integration --collect-only -q` даёт 581 собранный тест и 12 прежних
+ошибок, а список падений полного прогона совпадает со списком на базе
+`835813a` (459 записей).
+
+
 ## 5. Что запрещено ревьюеру
 
 - менять код, тесты, документы, `.gitignore`; коммитить, публиковать, сливать,
