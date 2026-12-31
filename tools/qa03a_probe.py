@@ -25,7 +25,7 @@ import hashlib
 import socket
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # QA-02 approved one-byte definitions: relative engine load and coolant.
@@ -61,7 +61,7 @@ class Probe:
         self.dead = False
 
     def say(self, text: str) -> None:
-        stamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
+        stamp = datetime.now(UTC).strftime("%H:%M:%S")
         line = f"[{stamp}] {text}"
         print(line)
         with self.log.open("a", encoding="utf-8") as handle:
@@ -91,7 +91,7 @@ class Probe:
         while time.monotonic() < deadline:
             try:
                 piece = self.sock.recv(4096)
-            except socket.timeout:
+            except TimeoutError:
                 if chunks and b">" in b"".join(chunks):
                     break
                 continue
@@ -184,7 +184,7 @@ class Probe:
 
 def stage_scan(host: str, port: int, log: Path) -> None:
     """Try the terminators and delays that cheap Wi-Fi bridges are known to need."""
-    stamp = lambda: datetime.now(timezone.utc).strftime("%H:%M:%S")  # noqa: E731
+    stamp = lambda: datetime.now(UTC).strftime("%H:%M:%S")
 
     def say(text: str) -> None:
         line = f"[{stamp()}] {text}"
@@ -215,7 +215,7 @@ def stage_scan(host: str, port: int, log: Path) -> None:
             while time.monotonic() < deadline:
                 try:
                     piece = sock.recv(4096)
-                except socket.timeout:
+                except TimeoutError:
                     if chunks:
                         break
                     continue
@@ -427,7 +427,7 @@ def main() -> int:
         return 2
 
     probe = Probe(args.host, args.port, Path(args.log), args.raw)
-    probe.say(f"=== QA-03A probe, {datetime.now(timezone.utc).isoformat()} ===")
+    probe.say(f"=== QA-03A probe, {datetime.now(UTC).isoformat()} ===")
     try:
         if args.stage == "diag":
             stage_diag(probe)

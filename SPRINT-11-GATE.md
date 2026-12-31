@@ -35,7 +35,7 @@ py -3.12 -m venv .venv312
 .\.venv312\Scripts\python -m pip install -q -U pip
 .\.venv312\Scripts\python -m pip install -q -e ".[dev]"
 .\.venv312\Scripts\python -m pytest -q 2>&1 | Tee-Object -FilePath gate-312.txt
-.\.venv312\Scripts\python -m ruff format --check .
+.\.venv312\Scripts\python -m ruff format --check src tests docs tools
 .\.venv312\Scripts\python -m ruff check .
 .\.venv312\Scripts\python -m mypy src
 .\.venv312\Scripts\python -m pip check
@@ -48,8 +48,12 @@ py -3.12 -m venv .venv312
 * `ruff format --check src tests docs tools`: `... files already formatted`.
   Весь корень не проверяется намеренно: `HARDWARE-QA-02-CODEX-REVIEW.md` не
   проходит форматирование кодового блока с момента приёмки QA-02, это
-  унаследованное замечание, а не Sprint 11;
-* `ruff check`: `All checks passed!`;
+  унаследованное замечание, а не Sprint 11. Второе ревью нашло это расхождение
+  (P3-01) и предложило либо сузить и проверку, либо закрепить версию `ruff`;
+  выбрано третье: проверка `ruff check` оставлена на весь корень, а
+  `tools/qa03a_probe.py` приведён к правилам (`datetime.UTC`, `TimeoutError`,
+  снятый лишний `noqa`) — поведение инструмента не менялось;
+* `ruff check .`: `All checks passed!` — на весь корень, включая `tools`;
 * `mypy src`: `Success: no issues found in ... source files`;
 * `pip check`: `No broken requirements found.`.
 
@@ -60,7 +64,7 @@ py -3.13 -m venv .venv313
 .\.venv313\Scripts\python -m pip install -q -U pip
 .\.venv313\Scripts\python -m pip install -q -e ".[dev]"
 .\.venv313\Scripts\python -m pytest -q 2>&1 | Tee-Object -FilePath gate-313.txt
-.\.venv313\Scripts\python -m ruff format --check .
+.\.venv313\Scripts\python -m ruff format --check src tests docs tools
 .\.venv313\Scripts\python -m ruff check .
 .\.venv313\Scripts\python -m mypy src
 .\.venv313\Scripts\python -m pip check
