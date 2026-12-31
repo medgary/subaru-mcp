@@ -1,0 +1,8 @@
+session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
+collector-final,obd,finalized,0,0,rpm,0,150000000,150000000,2026-01-01T00:00:00.150000+00:00,good,3500.0,rpm,,,obd_lines,"[""410C36B0""]"
+collector-final,obd,finalized,1,0,load,150000000,300000000,150000000,2026-01-01T00:00:00.300000+00:00,good,85.09803921568627,%,,,obd_lines,"[""4104D9""]"
+collector-final,obd,finalized,2,0,coolant,300000000,450000000,150000000,2026-01-01T00:00:00.450000+00:00,good,93.0,C,,,obd_lines,"[""410585""]"
+collector-final,obd,finalized,3,1,load,500000000,510000000,10000000,2025-01-01T00:00:00.010000+00:00,good,85.09803921568627,%,,,obd_lines,"[""4104D9""]"
+collector-final,obd,finalized,4,1,rpm,550000000,560000000,10000000,2025-01-01T00:00:00.060000+00:00,good,3500.0,rpm,,,obd_lines,"[""410C36B0""]"
+collector-final,obd,finalized,5,1,rpm,600000000,610000000,10000000,2025-01-01T00:00:00.110000+00:00,good,3500.0,rpm,,,obd_lines,"[""410C36B0""]"
+collector-final,obd,finalized,6,1,load,610000000,620000000,10000000,2025-01-01T00:00:00.120000+00:00,good,85.09803921568627,%,,,obd_lines,"[""4104D9""]"

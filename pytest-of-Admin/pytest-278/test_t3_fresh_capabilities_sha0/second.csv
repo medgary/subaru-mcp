@@ -1,0 +1,2 @@
+session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
+second,obd,finalized,0,0,rpm,0,0,0,2026-01-01T00:00:00.000000+00:00,good,800.0,rpm,,,obd_lines,"[""410C0C80""]"

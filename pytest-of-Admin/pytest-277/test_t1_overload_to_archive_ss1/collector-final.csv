@@ -1,0 +1,8 @@
+session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
+collector-final,ssm,finalized,0,0,c4,0,150000000,150000000,2026-01-01T00:00:00.150000+00:00,good,17.0,count,,,ssm_bytes,e811
+collector-final,ssm,finalized,1,0,c3,150000000,300000000,150000000,2026-01-01T00:00:00.300000+00:00,good,0.0,count,,,ssm_bytes,e800
+collector-final,ssm,finalized,2,0,c2,300000000,450000000,150000000,2026-01-01T00:00:00.450000+00:00,good,0.0,count,,,ssm_bytes,e800
+collector-final,ssm,finalized,3,1,c3,500000000,510000000,10000000,2025-01-01T00:00:00.010000+00:00,good,0.0,count,,,ssm_bytes,e800
+collector-final,ssm,finalized,4,1,c4,550000000,560000000,10000000,2025-01-01T00:00:00.060000+00:00,good,17.0,count,,,ssm_bytes,e811
+collector-final,ssm,finalized,5,1,c4,600000000,610000000,10000000,2025-01-01T00:00:00.110000+00:00,good,17.0,count,,,ssm_bytes,e811
+collector-final,ssm,finalized,6,1,c3,610000000,620000000,10000000,2025-01-01T00:00:00.120000+00:00,good,0.0,count,,,ssm_bytes,e800

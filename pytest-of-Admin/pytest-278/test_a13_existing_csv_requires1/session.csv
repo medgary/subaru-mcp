@@ -1,0 +1,4 @@
+session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
+sqlite-session,obd,finalized,0,0,rpm,965,1000,35,2026-01-01T12:00:00.123456+00:00,good,0,rpm,,,obd_lines,"[""410C0000, \""quoted\"""",""unicode \u03b8\nline two""]"
+sqlite-session,obd,finalized,1,0,rpm,1065,1100,35,2026-01-01T12:00:00.123457+00:00,missing,,,no_data,"Нет данных, ""канал""
+вторая строка",none,

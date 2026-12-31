@@ -1,0 +1,42 @@
+{
+  "status": "ok",
+  "adapter": "ELM327",
+  "ecu_protocol": {
+    "name": "ISO 9141-2",
+    "code": "3",
+    "automatic": true,
+    "family": "K-Line"
+  },
+  "steps": [
+    {
+      "command": "ATI",
+      "response": [
+        "ELM327"
+      ],
+      "elapsed_ms": 0.5400000009103678
+    },
+    {
+      "command": "ATE0",
+      "response": [
+        "OK"
+      ],
+      "elapsed_ms": 0.3251000016462058
+    },
+    {
+      "command": "ATL0",
+      "response": [
+        "OK"
+      ],
+      "elapsed_ms": 0.36420000105863437
+    },
+    {
+      "command": "ATS0",
+      "response": [
+        "OK"
+      ],
+      "elapsed_ms": 0.3485999986878596
+    }
+  ],
+  "host": "127.0.0.1",
+  "port": 54004
+}
