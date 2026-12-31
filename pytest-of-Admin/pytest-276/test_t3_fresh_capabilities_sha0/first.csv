@@ -1,3 +1,0 @@
-session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
-first,obd,finalized,0,0,baro,0,0,0,2026-01-01T00:00:00.000000+00:00,good,100.0,kPa,,,obd_lines,"[""413364""]"
-first,obd,finalized,1,1,baro,500000000,500000000,0,2026-01-01T00:00:00.500000+00:00,good,100.0,kPa,,,obd_lines,"[""413364""]"

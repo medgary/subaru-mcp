@@ -95,15 +95,20 @@ def build(ids: tuple[str, ...], grant: Grant) -> GroupReadPlan:
             raise Denied(BLOCKED[k])
         if k in grant.unsupported or (k in CANDIDATES and k not in grant.conditional):
             raise Denied("capability or conditional scope")
-        if k not in FIELDS or k not in grant.allowed:
+        if k not in FIELDS:
+            raise Denied("unknown")
+        if k not in grant.allowed:
             raise Denied("not admitted")
     addresses = tuple(a for k in sorted(ids) for a in FIELDS[k])
     n = len(addresses)
-    if (
-        not 2 <= n <= min(10, c.max_read_addresses, grant.remaining)
-        or len(set(addresses)) != n
-    ):
-        raise Denied("size or overlap")
+    if n < 2:
+        raise Denied("single address")
+    if n > min(10, c.max_read_addresses):
+        raise Denied("size")
+    if n > grant.remaining:
+        raise Denied("budget")
+    if len(set(addresses)) != n:
+        raise Denied("overlap")
     if (
         c.single_shot is not True
         or c.multi_tx is not True

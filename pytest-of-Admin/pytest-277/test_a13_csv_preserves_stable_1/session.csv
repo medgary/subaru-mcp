@@ -1,4 +1,0 @@
-session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
-sqlite-session,ssm,finalized,0,0,roughness_4,965,1000,35,2026-01-01T12:00:00.123456+00:00,good,0,count,,,ssm_bytes,e800
-sqlite-session,ssm,finalized,1,0,roughness_4,1065,1100,35,2026-01-01T12:00:00.123457+00:00,missing,,,no_data,"Нет данных, ""канал""
-вторая строка",none,

@@ -42,3 +42,8 @@ dist/
 /subaru-mcp-sprint*.zip
 /subaru-mcp-references.zip
 Archiv/
+
+# pytest temporary directories (--basetemp, local Windows runs)
+pytest-of-*/
+# local agent tooling configuration
+.gigacode/

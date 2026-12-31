@@ -16,7 +16,8 @@ def _hex_bytes(line: str) -> bytes:
     return bytes.fromhex(compact)
 
 
-def _parse_response(lines: tuple[str, ...]) -> bytes:
+def parse_can_response(lines: tuple[str, ...]) -> bytes:
+    """Reassemble one CAF1 CAN answer from ELM lines; shared by read paths."""
     if len(lines) == 1:
         return _hex_bytes(lines[0])
     if not lines or not re.fullmatch(r"[0-9A-Fa-f]{3}", lines[0]):
@@ -77,7 +78,7 @@ class SsmCanTransport:
                 return self._identity
             try:
                 await self.session.configure_can()
-                body = _parse_response(
+                body = parse_can_response(
                     await self.session.driver.ssm_can_initialize(
                         _owner=self.session._owner
                     )
@@ -99,7 +100,7 @@ class SsmCanTransport:
                 raise ElmProtocolError("CAN transport is not initialized")
             encode_read([address])
             try:
-                body = _parse_response(
+                body = parse_can_response(
                     await self.session.driver.ssm_can_read(
                         address, _owner=self.session._owner
                     )

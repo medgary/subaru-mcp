@@ -458,7 +458,7 @@ def check_sensitivity(run, samples, stats):
         len(polls) - 1,
     )
     # Each wrong copy must differ from the real value: a zero latency is real on
-    # a coarse host clock (see tests/unit/repro_system_clock_resolution.py).
+    # a coarse host clock (see tools/repro_system_clock_resolution.py).
     first = full["items"][0]
     # Found by the 06.5 review: a repeated parameter and an invented failure
     # kind must both fail.
