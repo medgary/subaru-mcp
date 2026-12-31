@@ -152,7 +152,7 @@ def render_help() -> str:
         "\n"
         "One invocation covers one group: run it with two addresses, then with\n"
         "four. The period between reads follows the size: 300 ms for two and three\n"
-        "addresses, 400 ms for four.\n"
+        "addresses, 450 ms for four.\n"
         "\n"
         "Ignition on, engine off. Stop on the first refusal.\n"
         "\n"

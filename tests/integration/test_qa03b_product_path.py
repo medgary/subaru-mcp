@@ -63,7 +63,7 @@ async def test_two_addresses_through_the_product_path() -> None:
 async def test_four_addresses_through_the_product_path() -> None:
     report = await _run("0x000007", "0x000008", "0x000009", "0x00000A", repeat="1")
     assert report["status"] == "ok", report
-    assert report["period_ms"] == 400
+    assert report["period_ms"] == 450
     assert report["samples"][0]["values"] == ["0x00", "0x30", "0x80", "0x7E"]
     assert report["samples"][0]["frames_sent"] == 3
 

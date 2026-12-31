@@ -133,9 +133,16 @@ rounded up to fifty milliseconds:
 |---|---|---|---|---|---|
 | 2 | 211–234 ms | 269.1 ms | 300 ms | 66 ms (28 %) | 3.3 Hz |
 | 3 | 224–252 ms | 289.8 ms | 300 ms | 48 ms (19 %) | 3.3 Hz |
-| 4 | 331–338 ms | 388.7 ms | 400 ms | 62 ms (18 %) | 2.5 Hz |
+| 4 | 331–370.3 ms | 425.8 ms | 450 ms | 24 ms (5 %) | 2.2 Hz |
 
 These are the values QA-03B checks: an overrun is reported, not corrected.
+
+Four addresses used to be listed with 400 ms, taken from the QA-03A band of
+331–338 ms. The QA-03B hardware run measured single exchanges of up to 370.3 ms,
+where 15 % is 425.8 ms, so the owner revised the period to 450 ms on 31.12.2026
+(D-21). That run also showed that a series of four-address reads does not hold
+beyond two exchanges at all; the period is the first of the two problems, and the
+series itself is a separate investigation.
 
 Two addresses used to be listed with 250 ms, which the rule does not allow:
 234 ms plus 15 % is 269.1 ms. Review point P2-03 found the contradiction and the

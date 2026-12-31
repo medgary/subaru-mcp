@@ -24,7 +24,7 @@ from subaru_mcp.ssm.values import GroupValueError, assemble, expand_addresses
 
 SCHEMA = "qa03b/v1"
 ADAPTER_COMMANDS = ("ATE0", "ATL0", "ATS0")
-GROUP_PERIODS_MS: dict[int, int] = {2: 300, 3: 300, 4: 400}
+GROUP_PERIODS_MS: dict[int, int] = {2: 300, 3: 300, 4: 450}
 STATUS_OK = "ok"
 STATUS_ERROR = "error"
 
