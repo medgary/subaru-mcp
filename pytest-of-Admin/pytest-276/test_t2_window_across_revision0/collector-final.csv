@@ -1,5 +1,0 @@
-session_id,protocol,archive_status,sequence,revision,parameter_id,started_monotonic_ns,finished_monotonic_ns,latency_ns,finished_utc,quality,value,unit,failure_kind,failure_reason,raw_kind,raw
-collector-final,obd,finalized,0,0,rpm,0,0,0,2026-01-01T00:00:00.000000+00:00,good,0.0,rpm,,,obd_lines,"[""410C0000""]"
-collector-final,obd,finalized,1,0,rpm,100000000,100000000,0,2026-01-01T00:00:00.100000+00:00,good,3500.0,rpm,,,obd_lines,"[""410C36B0""]"
-collector-final,obd,finalized,2,1,rpm,150000000,150000000,0,2026-01-01T00:00:00.150000+00:00,missing,,,no_data,NO DATA,none,
-collector-final,obd,finalized,3,1,rpm,200000000,200000000,0,2026-01-01T00:00:00.200000+00:00,good,0.0,rpm,,,obd_lines,"[""410C0000""]"

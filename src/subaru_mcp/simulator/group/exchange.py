@@ -1,7 +1,7 @@
 """One in-memory ECU invocation. No selectable transport or raw input."""
 
 from subaru_mcp.simulator.ecu import VirtualEcu
-from subaru_mcp.ssm.can import _parse_response
+from subaru_mcp.ssm.can import parse_can_response
 from subaru_mcp.ssm.codec import decode_read, encode_read
 
 from .model import GroupReadPlan, Value
@@ -24,7 +24,7 @@ FAULTS = MULTI | {
 
 def _caf(body: bytes, fault: str) -> bytes:
     if len(body) <= 7:
-        return _parse_response((body.hex(),))
+        return parse_can_response((body.hex(),))
     tail = body[6:]
     if fault == "zero_pad":
         tail = tail.ljust(7, b"\0")
@@ -34,7 +34,7 @@ def _caf(body: bytes, fault: str) -> bytes:
         tail += b"\0"
     label = "2" if fault == "sequence" else "1"
     lines = (f"{len(body):03X}", "0:" + body[:6].hex(), label + ":" + tail.hex())
-    return _parse_response(lines + ("2:00",) if fault == "extra_line" else lines)
+    return parse_can_response(lines + ("2:00",) if fault == "extra_line" else lines)
 
 
 def exchange(plan: GroupReadPlan, fault: str) -> tuple[Value, ...]:
