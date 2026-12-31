@@ -2,8 +2,8 @@
 
 Передать блок ниже новому диалогу или другой модели. Перед этим в проекте
 должны быть файлы `SPRINT-11-GROUP-REVIEW-TASK.md` (это задание) и
-`SPRINT-11-GROUP-REVIEW-START.md` (этот промпт), а рабочая копия — на коммите
-`1cf6414` ветки `arena/a31348d3-subaru-mcp`. Ветку не переключать, аппаратные
+`SPRINT-11-GROUP-REVIEW-START.md` (этот промпт), а рабочая копия — на вершине
+ветки `arena/a31348d3-subaru-mcp` (она же `origin/...`). Ветку не переключать, аппаратные
 этапы не запускать, приёмку не выдавать.
 
 ```text
@@ -11,7 +11,7 @@
 
 Код: https://github.com/medgary/subaru-mcp, ветка arena/a31348d3-subaru-mcp (репозиторий публичный), ревьюируется вершина ветки. Если репозитория на диске нет: git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git.
 
-Работай в корне репозитория subaru-mcp. Сначала проверь, что текущий HEAD — это коммит 1cf6414 ветки arena/a31348d3-subaru-mcp, а в дереве есть SPRINT-11-GROUP-REVIEW-TASK.md. Если это не так — остановись и скажи, чего не хватает. Ничего не меняй: ни код, ни тесты, ни документы, ни .gitignore; не коммить, не публикуй, не переключай ветку.
+Работай в корне репозитория subaru-mcp. Сначала проверь, что ты на ветке arena/a31348d3-subaru-mcp, что git rev-parse HEAD совпадает с git rev-parse origin/arena/a31348d3-subaru-mcp, что в дереве есть SPRINT-11-GROUP-REVIEW-TASK.md и что 835813a — предок HEAD. Если это не так — остановись и скажи, чего не хватает. Ничего не меняй: ни код, ни тесты, ни документы, ни .gitignore; не коммить, не публикуй, не переключай ветку.
 
 Прочитай целиком SPRINT-11-GROUP-REVIEW-TASK.md, затем AGENTS.md, SPEC.md, SPRINT-11-GROUP-READ-START.md (разделы 2a, 6, 6a, 9a), SPRINT-11-GROUP-READ-SDD.md, docs/specs/ssm2-group-read.md, QA-03B-CHECKLIST.md и SPRINT-11-GATE.md. Основания: решения D-12…D-19, границы docs/architecture/ssm2-group-validation-2.md, лимиты D-05 в docs/specs/live-mcp.md.
 
