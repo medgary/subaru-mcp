@@ -110,6 +110,7 @@ class SegmentedGroupRead:
         *,
         window: float = FLOW_CONTROL_WINDOW_SECONDS,
         clock: Callable[[], float] = perf_counter,
+        mark_clock: Callable[[], float] | None = None,
     ) -> None:
         if not 0 < window <= 5:
             raise ValueError("window must be positive and short")
@@ -120,6 +121,9 @@ class SegmentedGroupRead:
         self._frames = encode_frames(encode_read(list(self._addresses)))
         self._window = window
         self._clock = clock
+        # Diagnostics must not disturb the exchange: the marks read their own
+        # clock, so an injected decision clock is called as often as before.
+        self._mark_clock = perf_counter if mark_clock is None else mark_clock
 
     @property
     def frames(self) -> tuple[bytes, ...]:
@@ -128,11 +132,11 @@ class SegmentedGroupRead:
     async def read(self) -> SegmentedResult:
         driver = self._session.driver
         owner = self._session._owner
-        started = self._clock()
+        started = self._mark_clock()
         events: list[tuple[str, float]] = []
 
         def mark(label: str) -> None:
-            events.append((label, round((self._clock() - started) * 1000.0, 1)))
+            events.append((label, round((self._mark_clock() - started) * 1000.0, 1)))
 
         await self._session.configure_can()
         for command in ("ATCAF0", "ATSH7E0", "ATCRA7E8"):

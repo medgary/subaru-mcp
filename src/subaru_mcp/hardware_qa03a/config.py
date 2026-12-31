@@ -141,5 +141,6 @@ def render_help() -> str:
         "overflow, or does not answer within the flow control window.\n"
         "\n"
         "The report names no VIN and no ROM identifier: identity is a length and a\n"
-        "truncated SHA-256 of the answer. Evidence stays outside the repository.\n"
+        "truncated SHA-256 of the answer. Evidence stays out of Git: any local\n"
+        "directory, or qa-evidence inside the project, which is ignored.\n"
     )

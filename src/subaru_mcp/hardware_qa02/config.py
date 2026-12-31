@@ -169,7 +169,7 @@ def _parser() -> argparse.ArgumentParser:
         action="append",
         required=True,
         metavar="PATH",
-        help="new absolute JSON path outside the repository",
+        help="new absolute JSON path outside the repository, or in qa-evidence inside it",
     )
     parser.add_argument(
         "--timeout",

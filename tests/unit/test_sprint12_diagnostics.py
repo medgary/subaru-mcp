@@ -11,7 +11,7 @@ from subaru_mcp.elm.driver import ElmCommandRejected, ElmDriver
 from subaru_mcp.ssm.can import SsmCanTransport
 from subaru_mcp.ssm.codec import decode_init
 from subaru_mcp.ssm.group import SsmGroupReadPolicy
-from subaru_mcp.ssm.segmented import SegmentedStatus
+from subaru_mcp.ssm.segmented import SegmentedGroupRead, SegmentedStatus
 from subaru_mcp.ssm.transport import SsmElmSession
 
 IDENTITY_HEX = "EA313233414243444501"
@@ -98,6 +98,19 @@ async def _read(transport, addresses):
             await transport.close()
 
 
+class StepClock:
+    """A decision clock that hands out one scripted value per call."""
+
+    def __init__(self, steps: list[float]) -> None:
+        self.steps = steps
+        self.calls = 0
+
+    def __call__(self) -> float:
+        index = min(self.calls, len(self.steps) - 1)
+        self.calls += 1
+        return self.steps[index]
+
+
 def _labels(result) -> list[str]:
     return [label for label, _ in result.timings]
 
@@ -124,7 +137,25 @@ def test_a_successful_exchange_is_recorded_mark_by_mark() -> None:
     assert labels.index("restore_timeout") < labels.index("restore_caf1")
 
 
-def test_marks_are_monotonic_and_start_at_zero() -> None:
+def test_marks_do_not_consume_the_decision_clock() -> None:
+    """Diagnostics must leave the exchange exactly as it was."""
+    clock = StepClock([0.0, 1.5])
+    wire = AdapterTransport({**BASE, **TWO_ADDRESSES})
+    read = SegmentedGroupRead(
+        SsmElmSession(ElmDriver(wire, timeout=5.0)),
+        (0xD9, 0xD8),
+        clock=clock,
+        window=0.9,
+    )
+    result = asyncio.run(read.read())
+    assert result.status is SegmentedStatus.WINDOW_MISSED
+    # The window decision reads the injected clock exactly twice: the send
+    # timestamp and the comparison. Marks use their own clock.
+    assert clock.calls == 2
+    assert _labels(result)
+
+
+def test_marks_are_monotonic_and_never_negative() -> None:
     transport, _ = _transport(((0xD9, 0xD8),), TWO_ADDRESSES)
     result = asyncio.run(_read(transport, (0xD9, 0xD8)))
     values = [value for _, value in result.timings]
