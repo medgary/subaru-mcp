@@ -157,5 +157,7 @@ def render_help() -> str:
         "Ignition on, engine off. Stop on the first refusal.\n"
         "\n"
         "The report names no VIN and no ROM identifier: identity is a length and a\n"
-        "truncated SHA-256 of the answer. Evidence stays outside the repository.\n"
+        "truncated SHA-256 of the answer. Evidence stays out of Git: write it to\n"
+        "any local directory, or to qa-evidence inside the project, which is\n"
+        "ignored by version control.\n"
     )

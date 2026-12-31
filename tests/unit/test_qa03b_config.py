@@ -1,7 +1,10 @@
 """QA-03B speaks only when told to, on two to four addresses, one run at a time."""
 
+from pathlib import Path
+
 import pytest
 
+from subaru_mcp.hardware.config import EVIDENCE_DIRECTORY, _validate_output_path
 from subaru_mcp.hardware_qa03b.config import (
     MAX_REPEAT,
     ConfigurationError,
@@ -68,6 +71,29 @@ def test_repeat_is_bounded() -> None:
 def test_relative_output_is_refused() -> None:
     with pytest.raises(ConfigurationError):
         parse_arguments(_accept("7", "8", extra=("--output", "report.json")))
+
+
+def test_the_evidence_directory_inside_the_project_is_allowed(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    evidence = root / EVIDENCE_DIRECTORY
+    evidence.mkdir(parents=True)
+    output = _validate_output_path(evidence / "report.json", root)
+    assert output == evidence / "report.json"
+
+
+def test_any_other_directory_inside_the_project_is_refused(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    other = root / "reports"
+    other.mkdir(parents=True)
+    with pytest.raises(ConfigurationError):
+        _validate_output_path(other / "report.json", root)
+
+
+def test_the_evidence_directory_still_has_to_exist(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    with pytest.raises(ConfigurationError):
+        _validate_output_path(root / EVIDENCE_DIRECTORY / "report.json", root)
 
 
 def test_help_is_a_request_not_an_error() -> None:

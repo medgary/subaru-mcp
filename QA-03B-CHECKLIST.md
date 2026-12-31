@@ -36,7 +36,8 @@ python -m subaru_mcp.hardware_qa03b --help
 ```powershell
 python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
   --address 0x000007 --address 0x000008 --repeat 20 `
-  --output C:\Users\Admin\qa-evidence\qa03b-2.json --accept-group-read
+  --output C:\Users\Admin\PycharmProjects\subaru-mcp\qa-evidence\qa03b-2.json `
+  --accept-group-read
 ```
 
 Ожидаемо в выводе:
@@ -64,7 +65,9 @@ python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
 ```powershell
 python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
   --address 0x000007 --address 0x000008 --address 0x000009 --address 0x00000A `
-  --repeat 10 --output C:\Users\Admin\qa-evidence\qa03b-4.json --accept-group-read
+  --repeat 10 `
+  --output C:\Users\Admin\PycharmProjects\subaru-mcp\qa-evidence\qa03b-4.json `
+  --accept-group-read
 ```
 
 Ожидаемо:
@@ -132,12 +135,18 @@ python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
 
 ## 6. Как собираются свидетельства
 
-Отчёты — два файла JSON по `--output`, оба вне рабочего дерева репозитория.
-Путь внутри репозитория отвергается кодом: `_validate_output_path` в
-`hardware/config.py` сравнивает разрешённый родительский каталог с корнем проекта
-и возвращает `Invalid local configuration` (код `2`), не отправляя ни байта. Так
-C8 обеспечен не соглашением, а проверкой. Каталог можно выбрать любой другой
-локальный, лишь бы он существовал, а файла с таким именем ещё не было.
+Отчёты — два файла JSON по `--output`. Разрешены два места: любой локальный
+каталог вне рабочего дерева репозитория и `qa-evidence\` в корне проекта, который
+закрыт `.gitignore`. Прочие пути внутри репозитория отвергаются кодом:
+`_validate_output_path` в `hardware/config.py` сравнивает разрешённый родительский
+каталог с корнем проекта и с `qa-evidence` и возвращает `Invalid local
+configuration` (код `2`), не отправляя ни байта. Так C8 обеспечен проверкой, а не
+соглашением. Каталог должен существовать, а файла с таким именем ещё не должно
+быть: повтор с тем же именем отвергается.
+
+На машине владельца публикация вне проекта не проходит (зависает на создании
+жёсткой ссылки в каталоге профиля), поэтому прогоны ниже пишут в `qa-evidence\`
+внутри проекта; после прогона файлы можно перенести наружу.
 В репозиторий попадает только этот чек-лист с заполненной таблицей §5 и
 решением владельца. Сырые байты идентичности не переносятся ни в чек-лист,
 ни в переписку: в отчёте уже есть объявленная длина и `sha256[:16]`.
