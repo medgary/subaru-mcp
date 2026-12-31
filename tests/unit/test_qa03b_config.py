@@ -42,9 +42,10 @@ def test_five_addresses_are_refused() -> None:
         )
 
 
-def test_one_address_is_refused() -> None:
-    with pytest.raises(ConfigurationError):
-        parse_arguments(_accept("0x000007"))
+def test_one_address_is_accepted_and_judged_later() -> None:
+    # A two-byte parameter asks for two addresses, so one parameter on the
+    # command line is legitimate; the wire size is decided with the catalog.
+    assert parse_arguments(_accept("0x000007")).addresses == (0x07,)
 
 
 def test_duplicates_are_refused() -> None:

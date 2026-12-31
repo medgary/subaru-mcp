@@ -96,21 +96,33 @@ def _print_summary(report: dict[str, Any]) -> None:
                 sha=identity["sha256_16"],
             )
         )
-    print("адреса: " + ", ".join(report.get("addresses") or []))
+    parameters = report.get("parameters") or []
+    for item in parameters:
+        print(
+            "параметр {id}: адрес {address}, ширина {width} байт".format(
+                id=item["id"], address=item["address"], width=item["byte_length"]
+            )
+        )
+    print("адреса обмена: " + ", ".join(report.get("addresses") or []))
     if report.get("period_ms") is not None:
         print(f"период между чтениями: {report['period_ms']} мс")
     samples = report.get("samples") or []
     for index, sample in enumerate(samples, start=1):
         outcomes = sample["outcomes"] or []
         values = sample["values"] or []
+        assembled = sample.get("assembled") or []
         print(
             "{index:>2}. {status}, {latency} мс, кадров {frames}"
-            "{values}{outcomes}".format(
+            "{values}{assembled}{outcomes}".format(
                 index=index,
                 status=sample["status"],
                 latency=sample["latency_ms"],
                 frames=sample["frames_sent"],
-                values="" if not values else ", значения " + ", ".join(values),
+                values="" if not values else ", байты " + ", ".join(values),
+                assembled=""
+                if not assembled
+                else ", значения "
+                + ", ".join(f"{item['id']}={item['value']}" for item in assembled),
                 outcomes="" if not outcomes else " (" + " → ".join(outcomes) + ")",
             )
         )

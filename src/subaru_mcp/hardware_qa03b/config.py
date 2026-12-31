@@ -18,7 +18,7 @@ from subaru_mcp.hardware.config import (
     _parse_timeout,
     _validate_output_path,
 )
-from subaru_mcp.ssm.group import MAX_GROUP_ADDRESSES, MIN_GROUP_ADDRESSES
+from subaru_mcp.ssm.group import MAX_GROUP_ADDRESSES
 
 __all__ = [
     "MAX_REPEAT",
@@ -34,7 +34,10 @@ MAX_REPEAT = 100
 DEFAULT_REPEAT = 20
 
 _ACKNOWLEDGEMENT_MISSING = "A group read must be acknowledged with --accept-group-read"
-_ADDRESS_COUNT = f"Expected {MIN_GROUP_ADDRESSES} to {MAX_GROUP_ADDRESSES} addresses"
+# A two-byte parameter already asks for two addresses, so one parameter on the
+# command line is legitimate; the wire size is judged after the catalog is read.
+MIN_PARAMETERS = 1
+_ADDRESS_COUNT = f"Expected {MIN_PARAMETERS} to {MAX_GROUP_ADDRESSES} addresses"
 _ADDRESS_FORMAT = "Expected hexadecimal addresses such as 0x000007"
 _ADDRESS_DUPLICATE = "Expected distinct addresses"
 _REPEAT_RANGE = f"Expected 1 to {MAX_REPEAT} repetitions"
@@ -107,7 +110,7 @@ def parse_arguments(argv: Sequence[str]) -> GroupConfig:
 
 
 def _addresses(raw: list[str] | None) -> tuple[int, ...]:
-    if raw is None or not (MIN_GROUP_ADDRESSES <= len(raw) <= MAX_GROUP_ADDRESSES):
+    if raw is None or not (MIN_PARAMETERS <= len(raw) <= MAX_GROUP_ADDRESSES):
         raise ConfigurationError(_ADDRESS_COUNT)
     addresses: list[int] = []
     for value in raw:

@@ -69,6 +69,24 @@ async def test_four_addresses_through_the_product_path() -> None:
 
 
 @pytest.mark.asyncio
+async def test_values_are_assembled_from_the_catalog_width() -> None:
+    report = await _run("0x000007", "0x000008", repeat="1")
+    assembled = report["samples"][0]["assembled"]
+    assert [item["id"] for item in assembled] == ["p1", "p2"]
+    assert [item["value"] for item in assembled] == [0x00, 0x30]
+    assert [item["byte_length"] for item in assembled] == [1, 1]
+    assert [item["quality"] for item in assembled] == ["good", "good"]
+
+
+@pytest.mark.asyncio
+async def test_one_byte_address_alone_is_not_a_group() -> None:
+    report = await _run("0x000007")
+    assert report["status"] == "error"
+    assert report["error_code"] == "group_size_invalid"
+    assert report["samples"] is None
+
+
+@pytest.mark.asyncio
 async def test_an_address_outside_the_catalog_stops_the_run() -> None:
     report = await _run("0x000007", "0x00000B")
     assert report["status"] == "error"

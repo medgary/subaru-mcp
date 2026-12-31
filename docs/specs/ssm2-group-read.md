@@ -80,6 +80,36 @@ automatic degradation.
 Two adapter answers are not the same thing and must not be merged: `?` is a
 refusal (bad frame, wrong state), `NO DATA` is silence (nothing came back).
 
+## 4a. Values wider than a byte
+
+The transport contract does not change: one byte per address, in request order.
+A parameter that is wider than a byte occupies as many consecutive addresses as
+it has bytes, most significant first, and is assembled after the exchange by
+`ssm/values.py`.
+
+* `expand_addresses(definitions)` turns parameters into the addresses the group
+  asks for: `0x10` with width two becomes `(0x10, 0x11)`. One to four addresses
+  after expansion; overlapping parameters are refused, and so is a width other
+  than one or two.
+* `assemble(definitions, addresses, payload)` returns one `GroupValue` per
+  parameter — identifier, address, width, value, quality. A parameter whose
+  bytes are not contiguous and ascending in the request is refused, never
+  guessed.
+* The right is over the span: `SsmGroupReadPolicy` takes the permitted addresses
+  from `SsmReadPolicy.resolve_group_cover`, which returns the parameters of width
+  one and two that the capability block supports. Half of a wide parameter is
+  never a grant.
+
+The single-read path keeps its own rule — `SsmReadPolicy.resolve` still returns
+one-byte parameters only — so D-05 is not widened. These are new names beside the
+old ones, not a change to them.
+
+Wide values are covered on the simulator (T-GR-06 with one wide parameter, T-GR-07
+with two). They are **not** verified on a car: the trusted QA-02 catalog is one
+byte wide throughout, QA-03A measured one-byte addresses only, and a wide value
+on a real ECU is a separate hardware check with its own decision.
+
+
 ## 5. Size, latency, period
 
 Latency of the group equals latency of the slowest single read plus a fraction

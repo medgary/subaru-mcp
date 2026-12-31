@@ -20,6 +20,7 @@ from subaru_mcp.ssm.codec import EcuIdentity, decode_init
 from subaru_mcp.ssm.group import SsmGroupReadPolicy
 from subaru_mcp.ssm.policy import SsmReadPolicy
 from subaru_mcp.ssm.transport import SsmElmSession
+from subaru_mcp.ssm.values import GroupValueError, assemble, expand_addresses
 
 SCHEMA = "qa03b/v1"
 ADAPTER_COMMANDS = ("ATE0", "ATL0", "ATS0")
@@ -54,12 +55,14 @@ def definitions_for(addresses: Sequence[int]) -> tuple[ParameterDefinition, ...]
 
 
 def build_group_policy(
-    identity: EcuIdentity, addresses: Sequence[int]
+    identity: EcuIdentity,
+    definitions: Sequence[ParameterDefinition],
+    wire_addresses: Sequence[int],
 ) -> SsmGroupReadPolicy:
     """Bind the trusted catalog to the identity the ECU reported."""
-    registry = ParameterRegistry(definitions_for(addresses))
+    registry = ParameterRegistry(tuple(definitions))
     read_policy = SsmReadPolicy(registry, identity.ssm_id, identity.rom_id)
-    return SsmGroupReadPolicy(read_policy, frozenset({tuple(addresses)}))
+    return SsmGroupReadPolicy(read_policy, frozenset({tuple(wire_addresses)}))
 
 
 def new_report(config: GroupConfig) -> dict[str, Any]:
@@ -71,7 +74,8 @@ def new_report(config: GroupConfig) -> dict[str, Any]:
         "elapsed_ms": None,
         "status": None,
         "error_code": None,
-        "addresses": [f"0x{address:06X}" for address in config.addresses],
+        "addresses": None,
+        "parameters": None,
         "repeat": config.repeat,
         "period_ms": None,
         "identity": None,
@@ -141,7 +145,19 @@ async def _probe(
     return identity, summary
 
 
-def _sample(result: GroupReadResult) -> dict[str, Any]:
+def _sample(
+    result: GroupReadResult,
+    definitions: Sequence[ParameterDefinition],
+) -> dict[str, Any]:
+    assembled: list[dict[str, object]] | None = None
+    if result.values is not None:
+        try:
+            assembled = [
+                value.as_dict()
+                for value in assemble(definitions, result.addresses, result.values)
+            ]
+        except GroupValueError:
+            assembled = None
     return {
         "status": result.status.value,
         "latency_ms": None
@@ -152,6 +168,7 @@ def _sample(result: GroupReadResult) -> dict[str, Any]:
         "values": None
         if result.values is None
         else [f"0x{v:02X}" for v in result.values],
+        "assembled": assembled,
     }
 
 
@@ -186,11 +203,34 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
         return _fail(report, started, "identity_unavailable")
     report["identity"] = summary
     try:
-        policy = build_group_policy(identity, config.addresses)
+        definitions = definitions_for(config.addresses)
+    except (ProbeError, ValueError):
+        return _fail(report, started, "address_outside_catalog")
+    try:
+        wire_addresses = expand_addresses(definitions)
+    except GroupValueError:
+        return _fail(report, started, "group_size_invalid")
+    report["addresses"] = [f"0x{address:06X}" for address in wire_addresses]
+    report["parameters"] = [
+        {
+            "id": item.id,
+            "address": f"0x{item.address:06X}",
+            "byte_length": item.byte_length,
+            "capability": None
+            if item.capability is None
+            else {
+                "byte_index": item.capability.byte_index,
+                "bit": item.capability.bit,
+            },
+        }
+        for item in definitions
+    ]
+    try:
+        policy = build_group_policy(identity, definitions, wire_addresses)
     except (ProbeError, ValueError):
         return _fail(report, started, "address_outside_catalog")
 
-    period_ms = period_for(len(config.addresses))
+    period_ms = period_for(len(wire_addresses))
     report["period_ms"] = period_ms
     samples: list[dict[str, Any]] = []
     try:
@@ -201,13 +241,13 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
             if index:
                 await asyncio.sleep(period_ms / 1000.0)
             try:
-                result = await transport.read_group(config.addresses)
+                result = await transport.read_group(wire_addresses)
             except ElmCommandRejected:
                 report["notes"].append("group_not_permitted")
                 report["status"] = STATUS_ERROR
                 report["error_code"] = "group_not_permitted"
                 break
-            samples.append(_sample(result))
+            samples.append(_sample(result, definitions))
             if not result.ok:
                 # No fallback and no retry: one refusal ends the run.
                 report["notes"].append("stopped_after_failure")

@@ -63,10 +63,14 @@ class SsmGroupReadPolicy:
         return MAX_GROUP_ADDRESSES
 
     def resolve(self, identity: EcuIdentity) -> frozenset[tuple[int, ...]]:
-        """Grants whose every address is permitted by the single-read policy."""
+        """Grants whose every address the group cover permits."""
         if not isinstance(identity, EcuIdentity):
             raise TypeError("Expected an ECU identity")
-        permitted = {item.address for item in self.read_policy.resolve(identity)}
+        permitted = {
+            item.address + offset
+            for item in self.read_policy.resolve_group_cover(identity)
+            for offset in range(item.byte_length)
+        }
         return frozenset(grant for grant in self.grants if set(grant) <= permitted)
 
     def permits(self, identity: EcuIdentity, addresses: Sequence[int]) -> bool:
