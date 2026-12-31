@@ -318,7 +318,7 @@ def test_a_good_restore_is_reported() -> None:
 
 
 def test_half_of_a_wide_parameter_is_not_a_grant() -> None:
-    """A grant naming one byte of a two-byte value is refused as a whole."""
+    """The second byte of a wide value is permitted only together with the first."""
     from subaru_mcp.registry.model import (
         Capability,
         ParameterDefinition,
@@ -327,26 +327,32 @@ def test_half_of_a_wide_parameter_is_not_a_grant() -> None:
         Protocol,
     )
 
-    wide = ParameterDefinition(
-        id="wide",
-        name="Wide",
-        description="two bytes",
-        protocol=Protocol.SSM,
-        address=0x10,
-        byte_length=2,
-        unit="count",
-        conversion="identity",
-        capability=Capability(8, 0),
-        priority=Priority.NORMAL,
-        target_hz=1.0,
-        source="synthetic",
+    def definition(name: str, address: int, width: int) -> ParameterDefinition:
+        return ParameterDefinition(
+            id=name,
+            name=name.upper(),
+            description="synthetic",
+            protocol=Protocol.SSM,
+            address=address,
+            byte_length=width,
+            unit="count",
+            conversion="identity",
+            capability=Capability(8, 0),
+            priority=Priority.NORMAL,
+            target_hz=1.0,
+            source="synthetic",
+        )
+
+    registry = ParameterRegistry(
+        (definition("wide", 0x10, 2), definition("narrow", 0x20, 1))
     )
-    read_policy = SsmReadPolicy(
-        ParameterRegistry((wide,)), IDENTITY.ssm_id, IDENTITY.rom_id
-    )
+    read_policy = SsmReadPolicy(registry, IDENTITY.ssm_id, IDENTITY.rom_id)
     policy = SsmGroupReadPolicy(
         read_policy=read_policy,
-        grants=frozenset({(0x10, 0x11), (0x10, 0x20)}),
+        grants=frozenset({(0x10, 0x11), (0x11, 0x20)}),
     )
+    # Both addresses of the second grant are permitted on their own; the grant is
+    # still refused, because 0x11 is the second byte of a two-byte value.
+    assert policy.permits(IDENTITY, (0x10, 0x11)) is True
     assert policy.resolve(IDENTITY) == frozenset({(0x10, 0x11)})
-    assert policy.permits(IDENTITY, (0x10, 0x20)) is False
+    assert policy.permits(IDENTITY, (0x11, 0x20)) is False
