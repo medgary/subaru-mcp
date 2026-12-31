@@ -56,5 +56,3 @@ gate-*.log
 qa03a-probe.log
 pip-build-*/
 pip-*.log
-# Hardware evidence written inside the working tree stays out of Git
-qa-evidence/
