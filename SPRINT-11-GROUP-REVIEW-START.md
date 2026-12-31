@@ -11,7 +11,14 @@
 
 Код: https://github.com/medgary/subaru-mcp, ветка arena/a31348d3-subaru-mcp (репозиторий публичный), ревьюируется вершина ветки. Если репозитория на диске нет: git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git.
 
-Работай в корне репозитория subaru-mcp. Сначала проверь, что ты на ветке arena/a31348d3-subaru-mcp, что git rev-parse HEAD совпадает с git rev-parse origin/arena/a31348d3-subaru-mcp, что в дереве есть SPRINT-11-GROUP-REVIEW-TASK.md и что 835813a — предок HEAD. Если это не так — остановись и скажи, чего не хватает. Ничего не меняй: ни код, ни тесты, ни документы, ни .gitignore; не коммить, не публикуй, не переключай ветку.
+Если твоя сессия уже занята другой веткой и переключаться нельзя — не переключайся и не клонируй заново: отдели дерево вершины, оно ничего не меняет в твоей ветке. Выполни
+
+git fetch origin arena/a31348d3-subaru-mcp:refs/remotes/origin/arena/a31348d3-subaru-mcp
+git worktree add /tmp/review-tip origin/arena/a31348d3-subaru-mcp
+
+и дальше работай в /tmp/review-tip: это отдельная копия, ветка твоей сессии остаётся как была. Тесты запускай с PYTHONPATH=src (или, если зависимостей нет, python -m pip install -q -e ".[dev]" внутри /tmp/review-tip). Отчёт пиши в рабочем каталоге своей сессии, а не в /tmp. Обратный порядок — git worktree remove /tmp/review-tip — в конце, чтобы не оставлять мусора.
+
+Перед началом проверь, что в дереве, которое ты будешь читать, HEAD равен origin/arena/a31348d3-subaru-mcp (в отдельном дереве: git rev-parse HEAD), есть SPRINT-11-GROUP-REVIEW-TASK.md и SPRINT-11-GROUP-REVIEW-START.md, и что 835813a — предок HEAD. Если это не так — остановись и скажи, чего не хватает. Ничего не меняй: ни код, ни тесты, ни документы, ни .gitignore; не коммить, не публикуй, не переключай ветку.
 
 Прочитай целиком SPRINT-11-GROUP-REVIEW-TASK.md, затем AGENTS.md, SPEC.md, SPRINT-11-GROUP-READ-START.md (разделы 2a, 6, 6a, 9a), SPRINT-11-GROUP-READ-SDD.md, docs/specs/ssm2-group-read.md, QA-03B-CHECKLIST.md и SPRINT-11-GATE.md. Основания: решения D-12…D-19, границы docs/architecture/ssm2-group-validation-2.md, лимиты D-05 в docs/specs/live-mcp.md.
 
@@ -57,6 +64,42 @@ git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-m
 свидетельств: ни отчётов QA-03B, ни `gate-312.txt`/`gate-313.txt`, ни VIN, ни
 ROM ID, ни сырых байтов идентичности. Это же правило связывает и ревьюера: в
 `SPRINT-11-GROUP-REVIEW-REPORT.md` идут хеши и длины, а не идентификаторы.
+
+## Если ревьюер уже в другой сессии
+
+Сессия ревьюера может быть привязана к своей ветке (в прошлый раз это была
+`arena/0ab69b67-subaru-mcp` на базе `d7889ee`), а переключать ветку нельзя ни
+заданием, ни правилами сессии. Пересылать код вручную не нужно: достаточно
+отдельного дерева вершины. Проверенные команды:
+
+```bash
+git fetch origin arena/a31348d3-subaru-mcp:refs/remotes/origin/arena/a31348d3-subaru-mcp
+git worktree add /tmp/review-tip origin/arena/a31348d3-subaru-mcp
+cd /tmp/review-tip && git rev-parse HEAD        # вершина ветки
+git merge-base --is-ancestor 835813a HEAD && echo "база ревью — предок"
+PYTHONPATH=src python -m pytest tests/unit/test_sprint11_values.py -q
+```
+
+`git worktree add` не переключает ветку сессии и не меняет её `git status`:
+появляется вторая рабочая копия в `/tmp`. Альтернатива, если дерево вне
+рабочего каталога нежелательно:
+
+```bash
+git clone --branch arena/a31348d3-subaru-mcp https://github.com/medgary/subaru-mcp.git /tmp/review-tip
+```
+
+Чего делать не стоит: `git checkout` вершины в своей сессии (это и есть
+переключение), `git worktree add` внутрь самого репозитория (появится лишняя
+запись в `git status`) и `git checkout FETCH_HEAD -- …` в рабочей копии —
+последнее перезапишет файлы сессии.
+
+## Gate и вердикт, когда 3.12 нет
+
+В среде ревьюера обычно только Python 3.11 — так было и в прошлый раз
+(`3.12`/`3.13` не найдены). Это **не блокер ревью**: Gate запускает владелец на
+своей машине по [`SPRINT-11-GATE.md`](SPRINT-11-GATE.md). В этом случае R-17
+записывается как «нет свидетельства», а вердикт — «готов при условии Gate», а не
+«готов» и не «не готов».
 
 ## Чего ждать от ревьюера
 
