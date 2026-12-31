@@ -35,6 +35,12 @@ from subaru_mcp.ssm.isotp import (
 )
 from subaru_mcp.ssm.transport import SsmElmSession
 
+# A continuation between two others is answered with nothing, so its window is
+# as short as the adapter allows; the completed request needs the longest one.
+TIMEOUT_INTERMEDIATE = "ATST 0A"
+TIMEOUT_FINAL = "ATST FF"
+TIMEOUT_RESTORE = "ATST 32"
+
 MIN_SEGMENTED_ADDRESSES = 2
 MAX_SEGMENTED_ADDRESSES = 4
 FLOW_CONTROL_WINDOW_SECONDS = 0.9
@@ -61,6 +67,7 @@ class SegmentedResult:
     flow_control: FlowControl | None
     latency_ms: float | None
     outcomes: tuple[str, ...] = ()
+    timeouts: tuple[str, ...] = ()
 
     @property
     def ok(self) -> bool:
@@ -124,6 +131,7 @@ class SegmentedGroupRead:
             return await self._exchange()
         finally:
             try:
+                await driver.ssm_caf0_config_command(TIMEOUT_RESTORE, _owner=owner)
                 await driver.ssm_caf0_config_command("ATCAF1", _owner=owner)
             except (Exception, asyncio.CancelledError):  # noqa: BLE001,S110
                 # The answer is already known; a failed restore closes the door
@@ -166,11 +174,19 @@ class SegmentedGroupRead:
         separation = flow.separation_seconds
         frames_sent = 1
         outcomes = ["flow_control"]
+        timeouts: list[str] = []
         answer: tuple[str, ...] | None = None
         for index, frame in enumerate(rest):
             if separation:
                 await asyncio.sleep(separation)
             final = index == len(rest) - 1
+            # The ECU answers only the completed request, and for a body of
+            # four addresses that answer comes later than the adapter's default
+            # window. The gap between continuations must stay short, though.
+            wanted = TIMEOUT_FINAL if final else TIMEOUT_INTERMEDIATE
+            if not timeouts or timeouts[-1] != wanted:
+                await self._set_timeout(wanted)
+                timeouts.append(wanted)
             try:
                 answer = await self._send(frame_hex(frame))
                 outcomes.append("answered")
@@ -189,16 +205,20 @@ class SegmentedGroupRead:
             except ElmResponseError as error:
                 # A silent gap between continuation frames is normal: the ECU
                 # only answers the completed request.
+                answer_outcome = "rejected" if str(error) == "?" else "no_data"
                 if final:
                     return self._result(
                         SegmentedStatus.REJECTED
-                        if str(error) == "?"
+                        if answer_outcome == "rejected"
                         else SegmentedStatus.NO_ANSWER,
                         flow_control=flow,
                         frames_sent=frames_sent + 1,
-                        outcomes=tuple(outcomes) + ("rejected",),
+                        outcomes=tuple(outcomes) + (answer_outcome,),
+                        timeouts=tuple(timeouts),
                     )
-                outcomes.append("silence" if str(error) == "NO DATA" else "rejected")
+                outcomes.append(
+                    "silence" if answer_outcome == "no_data" else answer_outcome
+                )
                 answer = None
             except (ElmProtocolError, TimeoutError):
                 return self._result(
@@ -215,6 +235,7 @@ class SegmentedGroupRead:
                 flow_control=flow,
                 frames_sent=frames_sent,
                 outcomes=tuple(outcomes),
+                timeouts=tuple(timeouts),
             )
         try:
             body = parse_single_frame(parse_frame_line(answer[0]))
@@ -226,6 +247,7 @@ class SegmentedGroupRead:
                 frames_sent=frames_sent,
                 latency_ms=latency_ms,
                 outcomes=tuple(outcomes),
+                timeouts=tuple(timeouts),
             )
         return SegmentedResult(
             status=SegmentedStatus.OK,
@@ -235,7 +257,15 @@ class SegmentedGroupRead:
             flow_control=flow,
             latency_ms=latency_ms,
             outcomes=tuple(outcomes),
+            timeouts=tuple(timeouts),
         )
+
+    async def _set_timeout(self, command: str) -> None:
+        answer = await self._session.driver.ssm_caf0_config_command(
+            command, _owner=self._session._owner
+        )
+        if answer != ("OK",):
+            raise ElmProtocolError("Adapter timeout was not accepted")
 
     async def _send(self, frame: str) -> tuple[str, ...]:
         return await self._session.driver.ssm_can_frame(
@@ -250,6 +280,7 @@ class SegmentedGroupRead:
         frames_sent: int = 1,
         latency_ms: float | None = None,
         outcomes: tuple[str, ...] = ("flow_control",),
+        timeouts: tuple[str, ...] = (),
     ) -> SegmentedResult:
         return SegmentedResult(
             status=status,

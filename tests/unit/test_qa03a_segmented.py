@@ -22,6 +22,9 @@ _BASE: dict[str, str] = {
     "ATCAF0": "OK",
     "ATH0": "OK",
     "ATSH7E0": "OK",
+    "ATST 0A": "OK",
+    "ATST FF": "OK",
+    "ATST 32": "OK",
     "ATCRA7E8": "OK",
     "AA": _IDENTITY,
 }
@@ -316,3 +319,38 @@ async def test_empty_answer_still_closes_a_plain_command() -> None:
     with pytest.raises(ElmProtocolError):
         await driver.command("ATI")
     assert transport.connected is False
+
+
+@pytest.mark.asyncio
+async def test_windows_follow_the_frame_role() -> None:
+    transport = AdapterTransport(
+        _answers(
+            **{
+                "100EA80000000700": "30 00 00 00 00 00 00 00",
+                "2100080000090000": "NO DATA",
+                "220A000000000000": "05 E8 00 2F 31 40 00 00",
+            }
+        )
+    )
+    result, writes = await _read([0x000007, 0x000008, 0x000009, 0x00000A], transport)
+    assert result.timeouts == ("ATST 0A", "ATST FF")
+    assert writes.index("ATST 0A") < writes.index("2100080000090000")
+    assert writes.index("2100080000090000") < writes.index("ATST FF")
+    assert writes.index("ATST FF") < writes.index("220A000000000000")
+    assert writes[-2:] == ["ATST 32", "ATCAF1"], "both settings are restored"
+
+
+@pytest.mark.asyncio
+async def test_single_continuation_gets_the_long_window_only() -> None:
+    transport = AdapterTransport(
+        _answers(
+            **{
+                "100BA80000000700": "30 00 00 00 00 00 00 00",
+                "2100080000090000": "04 E8 00 2F 31 00 00 00",
+            }
+        )
+    )
+    result, writes = await _read([0x000007, 0x000008, 0x000009], transport)
+    assert result.status is SegmentedStatus.OK
+    assert result.timeouts == ("ATST FF",)
+    assert "ATST 0A" not in writes

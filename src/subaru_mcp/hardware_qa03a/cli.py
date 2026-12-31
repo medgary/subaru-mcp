@@ -28,6 +28,7 @@ _OUTCOME_TEXT = {
     "answered": "ответ",
     "silence": "молчание",
     "rejected": "отказ",
+    "no_data": "нет данных",
     "timeout": "таймаут",
 }
 _STATUS_TEXT = {
@@ -96,6 +97,15 @@ def _main(argv: Sequence[str] | None) -> int:
     return 0 if status_ok(report) else 1
 
 
+def _timeout_text(command: str) -> str:
+    """``ATST 64`` is sixty-four units of four milliseconds."""
+    _, _, units = command.partition(" ")
+    try:
+        return f"{int(units, 16) * 4} мс"
+    except ValueError:
+        return command
+
+
 def _print_summary(report: dict[str, Any]) -> None:
     status = report.get("status") or "error"
     print("QA-03A · ручная сегментация SSM2")
@@ -141,6 +151,9 @@ def _print_summary(report: dict[str, Any]) -> None:
         print(
             "кадры: " + " → ".join(_OUTCOME_TEXT.get(item, item) for item in outcomes)
         )
+    timeouts = report.get("timeouts")
+    if timeouts:
+        print("окна адаптера: " + ", ".join(_timeout_text(item) for item in timeouts))
     values = report.get("values")
     if values:
         print("значения: " + ", ".join(values))

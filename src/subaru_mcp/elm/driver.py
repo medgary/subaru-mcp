@@ -48,7 +48,12 @@ _OBD_ALLOWED = frozenset(
 )
 _SSM_CONFIG_ALLOWED = frozenset({"ATSP6", "ATCAF1", "ATH0", "ATSH7E0", "ATCRA7E8"})
 _SSM_KLINE_CONFIG_ALLOWED = frozenset({"ATSP3", "ATIB48", "ATH1", "ATBI", "ATSH8010F0"})
-_SSM_CAF0_CONFIG_ALLOWED = frozenset({"ATCAF0", "ATCAF1", "ATSH7E0", "ATCRA7E8"})
+# ATST is bounded on purpose: 0A is short enough to keep the gap between
+# continuation frames inside the window of the ECU, FF is the longest window for
+# the answer to the completed request, 32 is the adapter default to restore.
+_SSM_CAF0_CONFIG_ALLOWED = frozenset(
+    {"ATCAF0", "ATCAF1", "ATSH7E0", "ATCRA7E8", "ATST 0A", "ATST FF", "ATST 32"}
+)
 _FRAME = re.compile(r"[0-9A-F]{16}")
 _ERRORS = frozenset({"?", "NO DATA", "STOPPED", "UNABLE TO CONNECT"})
 
