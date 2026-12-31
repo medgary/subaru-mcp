@@ -70,9 +70,13 @@ ELM327 Wi-Fi v1.5 на TCP 35000.
 
 ## 6. Свидетельства
 
-Отчёты: `qa-evidence\qa03b-2.json`, `qa-evidence\qa03b-4.json`,
-`qa-evidence\qa03b-4-run2.json` — вне Git. VIN, ROM ID, SSM ID и сырые байты
-идентичности не сохранялись.
+Отчёты в `qa-evidence\`, вне Git: `qa03b-2.json` (два адреса, 20 чтений),
+`qa03b-4.json` и `qa03b-4-run2.json` (четыре адреса при 400 мс, отказы),
+`qa03b-series.json` и `qa03b-series-2.json` (четыре адреса при 450 мс, прогоны 9 и
+10, схема `qa03b/v2`). VIN, ROM ID, SSM ID и сырые байты идентичности не
+сохранялись: проверка перечислением ключей 31.12.2026 показала в `identity` только
+`declared_length`, `received_bytes`, `lines`, `buffer_full`, `padded`, `complete`,
+`sha256_16`.
 
 ## 7. Решение
 
