@@ -174,6 +174,65 @@ class Probe:
         return "OTHER"
 
 
+def stage_scan(host: str, port: int, log: Path) -> None:
+    """Try the terminators and delays that cheap Wi-Fi bridges are known to need."""
+    stamp = lambda: datetime.now(timezone.utc).strftime("%H:%M:%S")  # noqa: E731
+
+    def say(text: str) -> None:
+        line = f"[{stamp()}] {text}"
+        print(line)
+        with log.open("a", encoding="utf-8") as handle:
+            handle.write(line + "\n")
+
+    attempts = (
+        ("ATI + CR", b"ATI\r", 0.0, 3.0),
+        ("ATI + CRLF", b"ATI\r\n", 0.0, 3.0),
+        ("ATI + LF", b"ATI\n", 0.0, 3.0),
+        ("AT + CR", b"AT\r", 0.0, 3.0),
+        ("ATI + CR после 1,5 с", b"ATI\r", 1.5, 3.0),
+        ("CR, затем ATI", b"\rATI\r", 0.0, 3.0),
+        ("ATZ + CR", b"ATZ\r", 0.0, 5.0),
+    )
+    say(f"=== перебор: {host}:{port} ===")
+    for label, payload, delay, window in attempts:
+        sock = None
+        try:
+            sock = socket.create_connection((host, port), timeout=4)
+            sock.settimeout(0.3)
+            time.sleep(delay)
+            sock.sendall(payload)
+            chunks: list[bytes] = []
+            deadline = time.monotonic() + window
+            while time.monotonic() < deadline:
+                try:
+                    piece = sock.recv(4096)
+                except socket.timeout:
+                    if chunks:
+                        break
+                    continue
+                except OSError as exc:
+                    say(f"{label}: ошибка чтения {type(exc).__name__}")
+                    break
+                if not piece:
+                    say(f"{label}: соединение закрыто адаптером")
+                    break
+                chunks.append(piece)
+                if b">" in piece:
+                    break
+            data = b"".join(chunks)
+            verdict = "ОТВЕТ" if data.strip() else "тишина"
+            say(f"{label}: {verdict}, {len(data)} байт: {data!r}")
+        except OSError as exc:
+            say(f"{label}: не удалось подключиться ({type(exc).__name__}: {exc})")
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except OSError:
+                    pass
+    say("=== перебор завершён ===")
+
+
 def stage_diag(probe: Probe) -> None:
     probe.say("=== диагностика: что отвечает адаптер ===")
     probe.open()
@@ -260,6 +319,7 @@ def main() -> int:
         help="all: связь, идентификация, контроль, группа; diag: только проверка связи",
     )
     parser.add_argument("--diag", action="store_true", help="только проверка связи")
+    parser.add_argument("--scan", action="store_true", help="перебор терминаторов и задержек")
     parser.add_argument("--manual", action="store_true", help="добавить ручную сегментацию")
     parser.add_argument(
         "--i-accept-manual-framing",
@@ -270,6 +330,9 @@ def main() -> int:
     parser.add_argument("--raw", action="store_true", help="печатать сырые байты ответов")
     args = parser.parse_args()
 
+    if args.scan:
+        stage_scan(args.host, args.port, Path(args.log))
+        return 0
     if args.diag:
         args.stage = "diag"
     if args.manual and not args.i_accept_manual_framing:
