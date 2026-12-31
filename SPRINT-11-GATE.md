@@ -126,9 +126,14 @@ git status --short
 Инструменты (3.13.2): `pip check` и `mypy src` чисты, `mypy --python-version 3.12
 --python-executable` на 3.12.12 — 126 файлов без замечаний, `ruff format --check
 src tests docs tools` — 435 файлов, `git diff --check` пуст. Единственный
-красный пункт — `ruff check .` — падал на каталоге `pip-build-env-t2b7t_d4`,
-оставшемся от прерванного `pip install` в `.venv313`; к коду Sprint 11 он
-отношения не имеет (подробности в §4).
+пункт, `ruff check .`, падал на каталоге `pip-build-env-t2b7t_d4`, оставшемся от
+прерванного `pip install` в `.venv313`; после удаления этого каталога и записи
+`extend-exclude = ["pip-build-*"]` повтор дал `All checks passed!`. К коду
+Sprint 11 замечание отношения не имело (подробности в §4).
+
+`ruff format --check` и `ruff check .` выполнены на 3.13.2: это единственная
+версия, где стоит `ruff` как инструмент ворот — так же было в 10.2; тесты же
+прогнаны на обеих, что и требуется от R-17.
 
 ## 5. Что прислать
 
@@ -148,10 +153,14 @@ src tests docs tools` — 435 файлов, `git diff --check` пуст. Еди�
 | Код возврата `pytest` | 0 | 0 |
 | `pip check` | No broken requirements | No broken requirements |
 | `ruff format --check src tests docs tools` | 435 files already formatted | — |
-| `ruff check .` | ждёт повтора без `pip-build-env-*` | — |
+| `ruff check .` | All checks passed! | — |
 | `mypy src` | no issues, 126 файлов | — |
 | `mypy --python-version 3.12` | no issues, 126 файлов | — |
 | `git diff --check` | пусто | — |
+
+Итог: **13 из 13 проверок чистые** на целевых версиях, падений и ошибок сбора
+нет ни на 3.13.2, ни на 3.12.12. Технических препятствий к приёмке Sprint 11 не
+осталось; решение ниже — за владельцем.
 
 Решение владельца:
 

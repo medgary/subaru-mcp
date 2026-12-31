@@ -54,3 +54,5 @@ pytest-of-*/
 gate-*.txt
 gate-*.log
 qa03a-probe.log
+pip-build-*/
+pip-*.log
