@@ -19,6 +19,7 @@ from subaru_mcp.hardware.config import (
     ConfigurationError,
     Operation,
     ProbeProtocol,
+    _validate_output_path,
     parse_arguments,
 )
 
@@ -283,6 +284,26 @@ def test_output_inside_repository_and_relative_path_are_rejected() -> None:
         with pytest.raises(ConfigurationError):
             parse_arguments(argv("inventory", report, relative))
         assert not relative.exists()
+
+
+def test_qa_evidence_is_the_only_place_inside_the_repository() -> None:
+    """A subfolder of qa-evidence is not qa-evidence: the run sheet got this wrong.
+
+    Called directly, not through parse_arguments: the probe-report path goes through
+    Path.is_junction, which does not exist before 3.12, so on 3.11 the public path
+    cannot be exercised at all.
+    """
+    with external_tempdir() as directory:
+        root = Path(directory)
+        evidence = root / "qa-evidence"
+        nested = evidence / "qa03c"
+        nested.mkdir(parents=True)
+        allowed = evidence / "result.json"
+        assert _validate_output_path(allowed, root) == allowed
+        with pytest.raises(ConfigurationError):
+            _validate_output_path(nested / "result.json", root)
+        with pytest.raises(ConfigurationError):
+            _validate_output_path(root / "result.json", root)
 
 
 def test_output_parent_must_exist_and_be_a_directory() -> None:

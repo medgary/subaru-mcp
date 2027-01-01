@@ -21,10 +21,18 @@
 ```powershell
 cd <корень проекта>
 $p  = (Resolve-Path '.\.venv\Scripts\python.exe').Path
-$ev = Join-Path (Get-Location) 'qa-evidence\qa03c'   # своя папка на прогон
+$ev = Join-Path (Get-Location) 'qa-evidence'   # ровно этот каталог, без подпапок
 New-Item -ItemType Directory -Force -Path $ev | Out-Null
 $IP = '192.168.0.10'; $PORT = '35000'   # из протоколов QA-03A/QA-03B
 ```
+
+**Почему без подпапок.** `subaru_mcp.hardware` и `subaru_mcp.hardware_qa03b` принимают
+`--output` внутри репозитория **только** если его родитель — ровно
+`<корень>\qa-evidence`. Подкаталог (`qa-evidence\qa03c\…`) отвергается как
+`Invalid local configuration.` с `rc=2` **до** обмена, а `subaru_mcp.probe` такой
+строгости не имеет — поэтому `probe` в подпапку пишет, а `ssm-id` и фазы A/B/C потом
+отказывают. Прогоны различаются именами файлов (`qa03c-*`), а не папками; отчёты
+прежних прогонов лежат рядом и не перезаписываются.
 
 `$IP` — не догадка: `192.168.0.10`, TCP `35000` — это адаптер ELM327 Wi-Fi v1.5
 из [QA-03A-RESULTS](QA-03A-RESULTS.md) и [QA-03B-RESULTS](QA-03B-RESULTS.md), тот
