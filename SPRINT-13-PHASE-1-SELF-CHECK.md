@@ -62,7 +62,10 @@
 это `capabilities[0] |= 0x01`, бит `9:4` — `capabilities[1] |= 0x10`:
 
 ```python
-ecu = VirtualEcu(ssm_id=b"SIM", rom_id=b"VIRT1", capabilities=caps,
+caps = bytearray(48)
+caps[0] |= 0x01   # бит 8:0  — Engine Speed
+caps[1] |= 0x10   # бит 9:4  — Mass Airflow
+ecu = VirtualEcu(ssm_id=b"SIM", rom_id=b"VIRT1", capabilities=bytes(caps),
                  memory={0x0E: 0xBB, 0x0F: 0x80, 0x13: 0x7C, 0x14: 0x38})
 SimulatorServer(VirtualElm(ecu, protocol="6", obd={}), port=35000)
 ```
@@ -109,7 +112,8 @@ SimulatorServer(VirtualElm(ecu, protocol="6", obd={}), port=35000)
   2. что восемь записей QA-02 действительно не изменились по смыслу;
   3. что `validate_definition_set` не ослаблен: подмена, дубликат, перекрытие;
   4. что `--parameter` не оставляет способа ввести адрес;
-  5. что `parameter_not_supported` наступает до любого обмена;
+  5. что `parameter_not_supported` наступает до **группового** обмена (идентичность
+     к этому моменту прочитана, девять команд уже ушли);
   6. что тесты ловят перечисленные в §1 мутации, а не только «зеленеют»;
   7. что доки не выдают симулятор за автомобиль.
 - **Чего в пакете нет:** прогона на целевых версиях (3.13.2 / 3.12.12) — его
