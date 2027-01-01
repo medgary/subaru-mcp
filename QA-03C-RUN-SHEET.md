@@ -21,7 +21,7 @@
 ```powershell
 cd <корень проекта>
 $p  = (Resolve-Path '.\.venv\Scripts\python.exe').Path
-$ev = Join-Path (Get-Location) 'qa-evidence'
+$ev = Join-Path (Get-Location) 'qa-evidence\qa03c'   # своя папка на прогон
 New-Item -ItemType Directory -Force -Path $ev | Out-Null
 $IP = '<IP моста>'; $PORT = '35000'
 ```
@@ -37,7 +37,7 @@ $IP = '<IP моста>'; $PORT = '35000'
 
 ```powershell
 git -C . rev-parse --abbrev-ref HEAD          # ожидается arena/29aa9d70-subaru-mcp
-git -C . log --oneline -1                     # ожидается 4ec3ad9 или новее
+git -C . log --oneline -1                     # не старше 8ec959d (коммит с этой проверкой)
 & $p -VV                                      # ожидается 3.12.12 или 3.13.2
 & $p -c "from pathlib import Path; Path('.').is_junction(); print('is_junction ok')"
 
@@ -51,7 +51,7 @@ $files = @(
 )
 $missing = $files | Where-Object { -not (Test-Path $_) }
 if ($missing) { $missing | ForEach-Object { Write-Host "НЕТ: $_" -ForegroundColor Red } }
-else { & $p -m pytest -q @files }
+if (-not $missing) { & $p -m pytest -q @files }
 
 Write-Host ("qa-evidence: файлов " + (Get-ChildItem $ev | Measure-Object).Count)
 ```
@@ -65,7 +65,28 @@ Write-Host ("qa-evidence: файлов " + (Get-ChildItem $ev | Measure-Object).
 | `is_junction ok` | напечатано | `AttributeError` — это 3.11 |
 | список файлов | ничего красного | красная строка = не то дерево или не тот коммит |
 | `pytest` | **174 passed** (проверено на 3.11.2; на 3.12/3.13 число то же) | любое падение — стоп: дерево не сходится с этой инструкцией |
-| `qa-evidence` | `0` | старые файлы не перезаписываются, шаг упадёт с `exit 2` |
+| `qa-evidence\qa03c` | `0` | старые отчёты не трогаем и не перезаписываем: у каждого прогона своя папка |
+
+Две ловушки, на которых проверка уже спотыкалась 01.01.2027:
+
+- **`else` на отдельной строке** в интерактивной консоли не работает: PowerShell
+  читает `}` как конец команды и отвечает `Имя "else" не распознано`. Поэтому в
+  блоке выше два независимых `if`, а не `if/else`. Каждая строка самодостаточна —
+  вставляйте по одной.
+- **`switch` не пускает из-за незакоммиченных правок.** Если `git switch` пишет
+  «Your local changes would be overwritten», прятать правки, а не удалять:
+
+  ```powershell
+  git -C . stash push -u -m "master leftovers before QA-03C"
+  git -C . switch arena/29aa9d70-subaru-mcp
+  git -C . status -sb
+  ```
+
+  После проверки ветки тайник можно выбросить (`git stash drop`) — всё, что в нём
+  лежит, уже есть в ветке. Если `stash` почему-то откажется: `git -C . commit -m
+  "wip: local master leftovers"`, потом `switch`; коммит потом снимается
+  `git -C . reset --soft HEAD~1`. Удалять рабочие файлы нельзя ни в одном из
+  вариантов.
 
 Три правила, из-за которых команды отвергаются **до** любого обмена:
 
@@ -231,7 +252,8 @@ Write-Host ("qa-evidence: файлов " + (Get-ChildItem $ev | Measure-Object).
   (`byte_index`, `bit`) — по ним видно, что читался именно тот бит;
 - коды возврата каждой команды.
 
-Сами JSON лежат в `qa-evidence\` и в Git не попадают — репозиторий публичный.
+Сами JSON лежат в папке прогона `qa-evidence\qa03c\` и в Git не попадают —
+`.gitignore` закрывает `qa-evidence/` целиком, репозиторий публичный.
 
 ## 8. Где смотреть в отчёте (сверено на симуляторе 01.01.2027)
 
