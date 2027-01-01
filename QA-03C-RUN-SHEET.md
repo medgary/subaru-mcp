@@ -29,21 +29,43 @@ $IP = '<IP моста>'; $PORT = '35000'
 ## 0a. Предполётная проверка (до того, как тянуться к машине)
 
 Владелец подтвердил 01.01.2027: на ноутбуке 3.12.12 или 3.13.2 — ограничения из §1
-по Python не действуют. Проверить это одной командой, а не по памяти:
+по Python не действуют. Проверять это надо на машине, а не по памяти, и **сначала
+проверить, что открыто правильное дерево**: на `master` нет
+`tests/unit/test_qa03b_catalog.py` (файл добавлен в этой ветке), а `pytest` на
+отсутствующем пути не «пропускает файл», а прекращает весь прогон с
+`ERROR: file or directory not found` — то есть проверка молча не состоялась.
 
 ```powershell
-& $p -VV
+git -C . rev-parse --abbrev-ref HEAD          # ожидается arena/29aa9d70-subaru-mcp
+git -C . log --oneline -1                     # ожидается 4ec3ad9 или новее
+& $p -VV                                      # ожидается 3.12.12 или 3.13.2
 & $p -c "from pathlib import Path; Path('.').is_junction(); print('is_junction ok')"
-& $p -m pytest -q tests/unit/test_qa03b_catalog.py tests/unit/test_catalog10_policy.py `
-  tests/unit/test_catalog10_contracts.py tests/unit/test_romraider_mapping.py `
-  tests/integration/test_qa03b_cli_simulator.py tests/integration/test_qa03b_product_path.py
-(Get-ChildItem $ev | Measure-Object).Count
+
+$files = @(
+  'tests/unit/test_qa03b_catalog.py',
+  'tests/unit/test_catalog10_policy.py',
+  'tests/unit/test_catalog10_contracts.py',
+  'tests/unit/test_romraider_mapping.py',
+  'tests/integration/test_qa03b_cli_simulator.py',
+  'tests/integration/test_qa03b_product_path.py'
+)
+$missing = $files | Where-Object { -not (Test-Path $_) }
+if ($missing) { $missing | ForEach-Object { Write-Host "НЕТ: $_" -ForegroundColor Red } }
+else { & $p -m pytest -q @files }
+
+Write-Host ("qa-evidence: файлов " + (Get-ChildItem $ev | Measure-Object).Count)
 ```
 
-Ожидается: `Python 3.12.12` или `3.13.2`, строка `is_junction ok`, тесты без падений
-(в песочнице на 3.11.2 те же файлы дают 178 unit и 13 integration), и `0` — то есть
-`qa-evidence\` пуст. Если `is_junction` падает с `AttributeError` — вы на 3.11, шаг
-0b на этом окружении не пойдёт (см. §1), и менять надо окружение, а не адаптер.
+Ожидается:
+
+| Проверка | Ожидание | Если не так |
+|---|---|---|
+| ветка | `arena/29aa9d70-subaru-mcp` | `master` — это не то дерево: `git fetch origin`, затем `git switch arena/29aa9d70-subaru-mcp`, и повторить |
+| версия | `Python 3.12.12` или `3.13.2` | 3.11 → шаг 0b не пойдёт (§1), менять окружение, а не адаптер |
+| `is_junction ok` | напечатано | `AttributeError` — это 3.11 |
+| список файлов | ничего красного | красная строка = не то дерево или не тот коммит |
+| `pytest` | **174 passed** (проверено на 3.11.2; на 3.12/3.13 число то же) | любое падение — стоп: дерево не сходится с этой инструкцией |
+| `qa-evidence` | `0` | старые файлы не перезаписываются, шаг упадёт с `exit 2` |
 
 Три правила, из-за которых команды отвергаются **до** любого обмена:
 
