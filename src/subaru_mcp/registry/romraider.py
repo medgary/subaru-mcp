@@ -30,6 +30,34 @@ class RomRaiderConversion:
 
 
 @dataclass(frozen=True)
+class RomRaiderComputed:
+    """A parameter the file calculates from others: it has no address of its own."""
+
+    id: str
+    name: str
+    description: str
+    depends: tuple[str, ...]
+    target: str | None
+    source: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class RomRaiderSwitch:
+    """A flag: one bit of one byte, with no formula and no capability bit."""
+
+    id: str
+    name: str
+    description: str
+    address: int
+    bit: int
+    capability_byte_index: int
+    target: str | None
+    source: str
+    sha256: str
+
+
+@dataclass(frozen=True)
 class RomRaiderParameter:
     id: str
     name: str
@@ -38,6 +66,19 @@ class RomRaiderParameter:
     capability: Capability
     conversions: tuple[RomRaiderConversion, ...]
     target: str | None
+    source: str
+    sha256: str
+
+
+@dataclass(frozen=True)
+class RomRaiderDocument:
+    """One SSM protocol, split by class so no class can be lost by accident."""
+
+    parameters: tuple[RomRaiderParameter, ...]
+    computed: tuple[RomRaiderComputed, ...]
+    switches: tuple[RomRaiderSwitch, ...]
+    ecuparam_count: int
+    version: str | None
     source: str
     sha256: str
 
@@ -141,6 +182,16 @@ def _conversion(node: Element) -> RomRaiderConversion:
 
 def parse_romraider(xml: bytes, *, source: str) -> tuple[RomRaiderParameter, ...]:
     """Parse local XML without evaluating expressions or accessing resources."""
+    return parse_romraider_document(xml, source=source).parameters
+
+
+def parse_romraider_document(xml: bytes, *, source: str) -> RomRaiderDocument:
+    """Parse the SSM protocol into every class the catalogue generator needs.
+
+    `parse_romraider` stays as it was for callers that want only the readable
+    parameters: the computed ones used to be swallowed there, and a computed
+    parameter must be shown as unsupported rather than disappear.
+    """
     if not isinstance(xml, bytes) or not 0 < len(xml) <= 16 * 1024 * 1024:
         raise RomRaiderParseError("Invalid XML input or size")
     if not isinstance(source, str) or not source.strip():
@@ -149,12 +200,14 @@ def parse_romraider(xml: bytes, *, source: str) -> tuple[RomRaiderParameter, ...
     protocols = root.findall("protocols/protocol[@id='SSM']")
     if root.tag != "logger" or len(protocols) != 1:
         raise RomRaiderParseError("Expected one SSM protocol")
-    containers = protocols[0].findall("parameters")
+    protocol = protocols[0]
+    containers = protocol.findall("parameters")
     if len(containers) != 1:
         raise RomRaiderParseError("Expected one parameters section")
     digest = hashlib.sha256(xml).hexdigest()
     result: list[RomRaiderParameter] = []
     seen: set[str] = set()
+    computed: list[RomRaiderComputed] = []
     for node in containers[0].findall("parameter"):
         pid = _required(node, "id")
         if pid in seen:
@@ -163,6 +216,7 @@ def parse_romraider(xml: bytes, *, source: str) -> tuple[RomRaiderParameter, ...
         addresses = node.findall("address")
         depends = node.find("depends") is not None
         if depends and not addresses:
+            computed.append(_computed(node, pid, source, digest))
             continue
         if depends or not addresses:
             raise RomRaiderParseError("Invalid address/dependency combination")
@@ -182,6 +236,59 @@ def parse_romraider(xml: bytes, *, source: str) -> tuple[RomRaiderParameter, ...
                     _number(_required(node, "ecubit"), 0, 7),
                 ),
                 conversions,
+                node.get("target"),
+                source,
+                digest,
+            )
+        )
+    return RomRaiderDocument(
+        tuple(result),
+        tuple(computed),
+        _switches(protocol, source, digest),
+        len(protocol.findall("ecuparams/ecuparam")),
+        root.get("version"),
+        source,
+        digest,
+    )
+
+
+def _computed(node: Element, pid: str, source: str, digest: str) -> RomRaiderComputed:
+    depends = node.find("depends")
+    refs: tuple[str, ...] = ()
+    if depends is not None:
+        refs = tuple(_required(ref, "parameter") for ref in depends.findall("ref"))
+    return RomRaiderComputed(
+        pid,
+        _required(node, "name"),
+        node.get("desc", ""),
+        refs,
+        node.get("target"),
+        source,
+        digest,
+    )
+
+
+def _switches(
+    protocol: Element, source: str, digest: str
+) -> tuple[RomRaiderSwitch, ...]:
+    containers = protocol.findall("switches")
+    if len(containers) > 1:
+        raise RomRaiderParseError("Expected one switches section")
+    result: list[RomRaiderSwitch] = []
+    seen: set[str] = set()
+    for node in containers[0].findall("switch") if containers else ():
+        sid = _required(node, "id")
+        if sid in seen:
+            raise RomRaiderParseError("Duplicate switch ID")
+        seen.add(sid)
+        result.append(
+            RomRaiderSwitch(
+                sid,
+                _required(node, "name"),
+                node.get("desc", ""),
+                _number(_required(node, "byte").strip(), 0, 0xFFFFFF, base=16),
+                _number(_required(node, "bit"), 0, 7),
+                _number(_required(node, "ecubyteindex"), 8, 253),
                 node.get("target"),
                 source,
                 digest,
