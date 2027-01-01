@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import pytest
 
+import subaru_mcp.hardware_qa02.catalog as catalog_module
 from subaru_mcp.hardware_qa02.catalog import (
     GROUP_BY_ID,
     GROUP_DEFINITIONS,
@@ -78,6 +79,22 @@ def test_a_span_may_not_share_a_byte_with_another_entry() -> None:
     neighbour = replace(GROUP_BY_ID["p1"], address=0x00000F)
     with pytest.raises(CatalogError, match="Overlapping catalog entries"):
         _spans((GROUP_BY_ID["p8"], neighbour))
+
+
+def test_the_span_scan_inside_the_validator_is_alive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The trusted table is a constant and is proven non-overlapping at import, so
+    # the per-call scan can never fire on it: dropping the call is an equivalent
+    # mutant on the real catalogue. Patch the table with an overlapping pair to
+    # show the scan itself still refuses, so the second barrier is not dead code
+    # nobody has ever seen work.
+    neighbour = replace(GROUP_BY_ID["p1"], id="p9", address=0x00000F)
+    patched = dict(GROUP_BY_ID)
+    patched["p9"] = neighbour
+    monkeypatch.setattr(catalog_module, "GROUP_BY_ID", patched)
+    with pytest.raises(CatalogError, match="Overlapping catalog entries"):
+        validate_definition_set((GROUP_BY_ID["p8"], neighbour))
 
 
 def test_a_substituted_definition_is_refused() -> None:
