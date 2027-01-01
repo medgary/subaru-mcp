@@ -47,6 +47,64 @@ def test_block(key):
     )
 
 
+def _module_catalog(target: int):
+    from subaru_mcp.catalog.model import Entry, _publish
+    from subaru_mcp.registry.model import Capability
+
+    return _publish(
+        [
+            Entry(
+                "demo_module",
+                "Shared gauge",
+                "Общий канал",
+                "engine",
+                ("канал", "gauge"),
+                "parameter",
+                "P8",
+                "fixture-1",
+                "fixture",
+                Capability(20, 1),
+                0x1000,
+                1,
+                target,
+                "identity",
+                "count",
+                "candidate",
+            )
+        ]
+    )
+
+
+def _module_session(version: str) -> Session:
+    return Session(
+        "sample",
+        version,
+        "ssm",
+        frozenset(["engine"]),
+        True,
+        True,
+        b"\xff" * 96,
+        operation_allowed=True,
+    )
+
+
+def test_the_engine_reading_of_a_shared_parameter_is_not_blocked():
+    """`target=3` is read from the engine module, so the module is not the blocker."""
+    shared, engine = _module_catalog(3), _module_catalog(1)
+    assert evaluate(
+        shared.get("demo_module"), _module_session(shared.version), shared.version
+    ) == evaluate(
+        engine.get("demo_module"), _module_session(engine.version), engine.version
+    )
+
+
+def test_a_transmission_entry_is_blocked_even_if_it_ever_reaches_the_policy():
+    # Forged on purpose: the catalogue refuses target=2 before publication, so a TCU
+    # record can only appear if something put it there — the policy still blocks it.
+    forged = replace(_module_catalog(1).get("demo_module"), target=2)._bind("")
+    assert evaluate(forged, _module_session(""), "")[1] == "blocked"
+
+
 def test_capability():
     e = C.get("p48")
     assert support(e, replace(S, capabilities=bytes(6))) == "unknown"

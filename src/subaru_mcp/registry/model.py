@@ -15,6 +15,24 @@ class Protocol(StrEnum):
     SSM = "ssm"
 
 
+# RomRaider's `target` names the module that owns a parameter: 1 is the engine ECU,
+# 2 is the transmission controller (TCU), 3 means both modules report it (the file has
+# 175 / 52 / 8 of them). This product speaks only to the engine ECU, whose tester
+# address is 0x7E0 and responder 0x7E8, so a parameter is readable when the engine
+# module has it. A TCU parameter is refused when the catalogue is built, never on the
+# wire: there is nothing to read it from, and a request would end as a timeout.
+MODULE_TARGETS = {1: "ecu", 2: "tcu", 3: "both"}
+ENGINE_TARGETS = frozenset({1, 3})
+
+
+def module_of(target: int) -> str:
+    """Name the module a RomRaider `target` value stands for."""
+    try:
+        return MODULE_TARGETS[target]
+    except (KeyError, TypeError):
+        raise ValueError("Unknown module target") from None
+
+
 class Priority(StrEnum):
     CRITICAL = "critical"
     HIGH = "high"

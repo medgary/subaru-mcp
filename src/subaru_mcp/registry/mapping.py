@@ -8,6 +8,7 @@ from subaru_mcp.registry.model import (
     ParameterRegistry,
     Priority,
     Protocol,
+    module_of,
 )
 from subaru_mcp.registry.romraider import (
     RomRaiderAddress,
@@ -18,6 +19,13 @@ from subaru_mcp.registry.romraider import (
 
 class RomRaiderMappingError(ValueError):
     """Invalid or unsupported mapping."""
+
+
+_ENGINE_TARGETS = (None, "1", "3")
+
+
+def _is_digit(value: object) -> bool:
+    return isinstance(value, str) and value.isdigit()
 
 
 _CATALOG = {
@@ -66,8 +74,19 @@ def _map_one(parameter: RomRaiderParameter, unit: str) -> ParameterDefinition:
     address, expected_unit, expression, conversion, priority, hz = _CATALOG[
         parameter.id
     ]
-    if unit != expected_unit or parameter.target not in (None, "1"):
-        raise RomRaiderMappingError("Unsupported unit or target")
+    if unit != expected_unit:
+        raise RomRaiderMappingError("Unsupported unit")
+    # `target` is the module, not the units: "1" engine ECU, "2" transmission (TCU),
+    # "3" both. The engine ECU answers for 1 and 3 alike; "2" is the TCU's own, and
+    # records written by hand before the field existed carry None.
+    if parameter.target not in _ENGINE_TARGETS:
+        module = (
+            module_of(int(parameter.target)) if _is_digit(parameter.target) else None
+        )
+        raise RomRaiderMappingError(
+            "Parameter belongs to another module"
+            + (" (" + module + ")" if module else "")
+        )
     if not isinstance(parameter.addresses, tuple) or len(parameter.addresses) != 1:
         raise RomRaiderMappingError("Expected one address")
     item = parameter.addresses[0]

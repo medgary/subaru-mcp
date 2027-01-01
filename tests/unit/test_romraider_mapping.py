@@ -150,6 +150,22 @@ def test_reject_metadata(changes):
         )
 
 
+def test_a_parameter_the_engine_module_also_has_is_readable():
+    """`target="3"` means the engine module reports it too, so it can be read."""
+    registry = map_romraider(
+        [replace(parameter(), target="3")], selections=[("P70", "misfire count")]
+    )
+    assert tuple(p.id for p in registry.definitions()) == ("p70",)
+
+
+def test_a_transmission_parameter_is_refused_and_the_module_named():
+    """`P148`-style records belong to the TCU: nothing on the engine bus answers them."""
+    with pytest.raises(RomRaiderMappingError, match="tcu"):
+        map_romraider(
+            [replace(parameter(), target="2")], selections=[("P70", "misfire count")]
+        )
+
+
 def test_historical_target_and_selection_order():
     first = replace(parameter(), target=None)
     second = parameter("P63", address=0xCE)

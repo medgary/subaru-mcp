@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from subaru_mcp.catalog.directory import Directory
-from subaru_mcp.catalog.model import Catalog, _publish, demo
+from subaru_mcp.catalog.model import Catalog, Entry, _publish, demo
 from subaru_mcp.catalog.policy import Session, evaluate
 from subaru_mcp.registry.model import Capability
 
@@ -35,6 +35,8 @@ S = Session(
         {"capability": Capability(8, 8)},
         {"width": True},
         {"target": True},
+        {"target": 0},
+        {"target": 2},
         {"address": -1},
         {"address": True},
         {"formula": "MARKER"},
@@ -52,6 +54,39 @@ S = Session(
 def test_fail_closed_definition(change):
     with pytest.raises(ValueError, match="^invalid_argument$"):
         Directory(Catalog((replace(C.get("p1"), **change),))).search({})
+
+
+def test_a_transmission_parameter_cannot_enter_the_catalog():
+    """The catalogue is engine-only; `target="2"` is refused before any request exists."""
+    with pytest.raises(ValueError, match="^invalid_argument$"):
+        Catalog((replace(C.get("p1"), target=2),))
+
+
+def test_a_shared_module_parameter_stays_publishable():
+    """`target=3` (engine and transmission both) is not a reason to drop a parameter."""
+    entry = _publish(
+        [
+            Entry(
+                "demo_module",
+                "Shared gauge",
+                "Общий канал",
+                "engine",
+                ("канал", "gauge"),
+                "parameter",
+                "P8",
+                "fixture-1",
+                "fixture",
+                Capability(20, 1),
+                0x1000,
+                1,
+                3,
+                "identity",
+                "count",
+                "candidate",
+            )
+        ]
+    ).get("demo_module")
+    assert entry.target == 3
 
 
 @pytest.mark.parametrize("key", ["p52", "p53"])

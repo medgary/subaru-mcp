@@ -8,7 +8,7 @@ from typing import Any, Never
 
 from subaru_mcp.hardware_qa02.catalog import TRUSTED_BY_ID
 from subaru_mcp.obd.pids import PID_LENGTHS
-from subaru_mcp.registry.model import Capability
+from subaru_mcp.registry.model import ENGINE_TARGETS, Capability
 
 SCHEMA = "subaru-catalog/1"
 REVISION = "94c2df3ca4b92e55a30b9350eed05eda368265d0"
@@ -239,6 +239,9 @@ def obd_entries() -> list[Entry]:
     ]
 
 
+_QA02_TARGET = 1
+
+
 def aliases(group: str) -> tuple[str, ...]:
     return {
         "avcs": ("avcs", "vvt", "распредвал", "фазы газораспределения"),
@@ -270,12 +273,13 @@ def standard(
     formula = "unsupported"
     if key in TRUSTED_BY_ID:
         d = TRUSTED_BY_ID[key]
-        if (d.address, d.capability, 1, 1) != (address, cap, width, target):
+        # All eight QA-02 records are one byte at the engine module in the source file.
+        if (d.address, d.capability, 1, _QA02_TARGET) != (address, cap, width, target):
             invalid()
         group = "fuel" if key in ("p1", "p2", "p3", "p4") else "roughness"
         conversion, unit, formula = d.conversion, d.unit, "verified"
     elif key in ("p48", "p49", "p50", "p51", "p52", "p53"):
-        if (width, target) != (1, 1):
+        if (width, target) != (1, _QA02_TARGET):
             invalid()
         group = "avcs"
         if key in ("p52", "p53"):
@@ -318,7 +322,7 @@ def _validate(e: Entry) -> None:
         or e.conversion_version != "1"
         or type(e.ambiguous) is not bool
         or type(e.target) is not int
-        or e.target not in (1, 3)
+        or e.target not in ENGINE_TARGETS
         or type(e.width) is not int
         or any(
             type(t) is not str

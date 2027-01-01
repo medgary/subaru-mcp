@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 
 from subaru_mcp.obd.evidence import ObdCapabilityEvidence
 from subaru_mcp.obd.pids import supported_pids
+from subaru_mcp.registry.model import ENGINE_TARGETS
 from subaru_mcp.registry.ssm_resolver import capability_bit
 
 from .model import Entry
@@ -107,7 +108,7 @@ def evaluate(e: Entry, s: Session | None, version: str) -> tuple[str, str, list[
         e.ambiguous
         or e.formula in ("conflict", "unsupported")
         or e.kind in ("extended", "switch")
-        or e.target != 1
+        or e.target not in ENGINE_TARGETS
     )
     if e.formula in ("conflict", "unsupported"):
         reasons.append("formula_" + e.formula)
