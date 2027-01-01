@@ -47,8 +47,8 @@ $IP = '<IP моста>'; $PORT = '35000'
 прежними прогонами QA-03B.
 
 `qa03c-identity.json` содержит **сырые `ssm_id` и `rom_id`**: файл остаётся в
-`qa-evidence\` и никуда не пересылается — наружу идут только `sha256[:16]`, число
-байт и hex-блок `capabilities`. Шаг 0a требует Python 3.12+ (`Path.is_junction`).
+`qa-evidence\` и **целиком не пересылается** — наружу идут только `sha256[:16]`,
+число байт и hex-блок `capabilities`. Шаг 0a требует Python 3.12+ (`Path.is_junction`).
 
 Биты берутся из `ssm.capabilities` (hex) в `qa03c-identity.json`:
 
