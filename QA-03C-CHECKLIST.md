@@ -1,8 +1,9 @@
 # QA-03C · Чек-лист аппаратного прогона многобайтовых значений
 
 **Команды по шагам — в [`QA-03C-RUN-SHEET.md`](QA-03C-RUN-SHEET.md).**
-Независимое ревью фазы 1 — по [`SPRINT-13-REVIEW-TASK.md`](SPRINT-13-REVIEW-TASK.md);
-до его закрытия прогон не начинается.
+Независимое ревью фазы 1 — по [`SPRINT-13-REVIEW-TASK.md`](SPRINT-13-REVIEW-TASK.md),
+повторное — по [`SPRINT-13-REVIEW-2-TASK.md`](SPRINT-13-REVIEW-2-TASK.md); до закрытия
+второго круга прогон не начинается.
 
 **Не запускать без отдельного решения владельца и без закрытой фазы 1**
 ([`SPRINT-13-MULTIBYTE-TASK.md`](SPRINT-13-MULTIBYTE-TASK.md)). Чек-лист —
