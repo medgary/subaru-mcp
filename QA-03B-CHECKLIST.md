@@ -1,5 +1,10 @@
 # QA-03B — тонкий прогон продуктового пути на автомобиле
 
+> **Документ-запись.** Ниже — прошедший прогон Sprint 11, а не инструкция к
+> новому. Команды с ключом `--address` оставлены как есть, потому что они
+> воспроизводят именно тот прогон и его вывод; у каждой такой команды стоит
+> пометка «Историческая запись».
+
 > **Примечание от 01.01.2027.** Командная строка продукта изменилась в
 > [Sprint 13](SPRINT-13-MULTIBYTE-TASK.md) §8: `--address 0x00000A` теперь
 > `--parameter p4` (и так далее по таблице каталога). Сам акт и его
@@ -40,6 +45,9 @@ python -m subaru_mcp.hardware_qa03b --help
 `0x000008` (ОЖ 8 °C). Двадцать чтений, период 300 мс.
 
 ```powershell
+# Историческая запись: прогон выполнен в Sprint 11, когда существовал ключ
+# --address. Сейчас адрес руками не задаётся: те же два параметра —
+# --parameter p1 --parameter p2 (см. QA-03C).
 python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
   --address 0x000007 --address 0x000008 --repeat 20 `
   --output C:\Users\Admin\PycharmProjects\subaru-mcp\qa-evidence\qa03b-2.json `
@@ -69,6 +77,8 @@ python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
 `0x00000A` (значения `0x00`, `0x30`, `0x80`, `0x7E`). Период 450 мс (D-21).
 
 ```powershell
+# Историческая запись: прогон выполнен в Sprint 11, когда существовал ключ
+# --address. Сейчас — --parameter p1 --parameter p2 --parameter p3 --parameter p4.
 python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
   --address 0x000007 --address 0x000008 --address 0x000009 --address 0x00000A `
   --repeat 10 `
@@ -101,6 +111,8 @@ python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 `
 `--timings`. Для серии на четырёх адресах запускать так:
 
 ```powershell
+# Историческая запись: ключ --address удалён в Sprint 13; те же параметры —
+# --parameter p1 --parameter p2 --parameter p3 --parameter p4.
 python -m subaru_mcp.hardware_qa03b --host 192.168.0.10 --port 35000 --address 0x000007 --address 0x000008 --address 0x000009 --address 0x00000A --repeat 10 --timings --accept-group-read
 ```
 

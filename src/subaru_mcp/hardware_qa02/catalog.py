@@ -220,6 +220,14 @@ def _spans(items: Sequence[ParameterDefinition]) -> dict[int, str]:
     return used
 
 
+# The approved set is a constant, so prove its invariant once at import: a bad
+# edit of the table must not reach the product path. `validate_definition_set`
+# keeps its own scan for a future dynamic catalogue, but that scan cannot fail
+# while every accepted item is byte-equal to a trusted one -- the two checks are
+# therefore equivalent mutants, and the invariant is pinned by the tests.
+_spans(GROUP_DEFINITIONS)
+
+
 def validate_definition_set(
     definitions: Iterable[ParameterDefinition],
 ) -> tuple[ParameterDefinition, ...]:

@@ -76,7 +76,7 @@ def test_the_group_catalog_has_no_overlapping_spans() -> None:
 
 def test_a_span_may_not_share_a_byte_with_another_entry() -> None:
     neighbour = replace(GROUP_BY_ID["p1"], address=0x00000F)
-    with pytest.raises(CatalogError):
+    with pytest.raises(CatalogError, match="Overlapping catalog entries"):
         _spans((GROUP_BY_ID["p8"], neighbour))
 
 
@@ -88,8 +88,18 @@ def test_a_substituted_definition_is_refused() -> None:
 
 
 def test_a_duplicate_entry_is_refused() -> None:
-    with pytest.raises(CatalogError):
+    # The message matters: without it this check and the span check below are
+    # equivalent mutants, and a review cannot tell whether either is alive.
+    with pytest.raises(CatalogError, match="Duplicate catalog entry"):
         validate_definition_set((GROUP_BY_ID["p8"], GROUP_BY_ID["p8"]))
+
+
+def test_a_duplicate_span_is_reported_as_overlap_not_as_a_copy() -> None:
+    # Two catalogue entries cannot share a byte; the first address is different
+    # here, so only the span rule can catch it.
+    shifted = replace(GROUP_BY_ID["p12"], address=0x000014)
+    with pytest.raises(CatalogError, match="Overlapping catalog entries"):
+        _spans((GROUP_BY_ID["p12"], shifted))
 
 
 def test_the_value_is_read_high_byte_first() -> None:

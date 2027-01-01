@@ -244,7 +244,9 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
         # failure, not a membership one: name it separately.
         return _fail(report, started, "policy_unavailable")
     # A parameter whose capability bit the ECU did not set is refused here, by
-    # name, and nothing is sent: the grant rule is "no bit, no read".
+    # name, before the group request: the grant rule is "no bit, no read". The
+    # identity probe has already happened (nine commands up to 0xAA) because the
+    # bits cannot be known without it; no 0xA8 group frame is ever sent.
     if not policy.permits(identity, wire_addresses):
         return _fail(report, started, "parameter_not_supported")
 

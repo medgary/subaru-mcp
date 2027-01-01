@@ -251,5 +251,6 @@ async def test_a_wide_parameter_is_granted_only_with_its_own_bit() -> None:
     assert report["status"] == "error"
     assert report["error_code"] == "parameter_not_supported"
     assert report["samples"] is None
-    # The report still names what was going to be asked for, and nothing was sent.
+    # The report names what was going to be asked for, and no group request went
+    # out. The identity probe did happen: without it the capability bits are unknown.
     assert report["addresses"] == ["0x00000E", "0x00000F", "0x000013", "0x000014"]
