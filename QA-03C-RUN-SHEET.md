@@ -26,6 +26,25 @@ New-Item -ItemType Directory -Force -Path $ev | Out-Null
 $IP = '<IP моста>'; $PORT = '35000'
 ```
 
+## 0a. Предполётная проверка (до того, как тянуться к машине)
+
+Владелец подтвердил 01.01.2027: на ноутбуке 3.12.12 или 3.13.2 — ограничения из §1
+по Python не действуют. Проверить это одной командой, а не по памяти:
+
+```powershell
+& $p -VV
+& $p -c "from pathlib import Path; Path('.').is_junction(); print('is_junction ok')"
+& $p -m pytest -q tests/unit/test_qa03b_catalog.py tests/unit/test_catalog10_policy.py `
+  tests/unit/test_catalog10_contracts.py tests/unit/test_romraider_mapping.py `
+  tests/integration/test_qa03b_cli_simulator.py tests/integration/test_qa03b_product_path.py
+(Get-ChildItem $ev | Measure-Object).Count
+```
+
+Ожидается: `Python 3.12.12` или `3.13.2`, строка `is_junction ok`, тесты без падений
+(в песочнице на 3.11.2 те же файлы дают 178 unit и 13 integration), и `0` — то есть
+`qa-evidence\` пуст. Если `is_junction` падает с `AttributeError` — вы на 3.11, шаг
+0b на этом окружении не пойдёт (см. §1), и менять надо окружение, а не адаптер.
+
 Три правила, из-за которых команды отвергаются **до** любого обмена:
 
 - `--output` — **абсолютный** путь (`Join-Path $ev ...`), иначе `exit 2`
