@@ -23,8 +23,27 @@ cd <корень проекта>
 $p  = (Resolve-Path '.\.venv\Scripts\python.exe').Path
 $ev = Join-Path (Get-Location) 'qa-evidence\qa03c'   # своя папка на прогон
 New-Item -ItemType Directory -Force -Path $ev | Out-Null
-$IP = '<IP моста>'; $PORT = '35000'
+$IP = '192.168.0.10'; $PORT = '35000'   # из протоколов QA-03A/QA-03B
 ```
+
+`$IP` — не догадка: `192.168.0.10`, TCP `35000` — это адаптер ELM327 Wi-Fi v1.5
+из [QA-03A-RESULTS](QA-03A-RESULTS.md) и [QA-03B-RESULTS](QA-03B-RESULTS.md), тот
+же, на котором сняты прежние прогоны. Сверить с настройками адаптера (у него может
+быть свой адрес) и **проверить связь до `probe`**:
+
+```powershell
+Test-NetConnection -ComputerName $IP -Port $PORT | Select-Object TcpTestSucceeded
+Find-NetRoute -RemoteIPAddress $IP | Select-Object -First 1 InterfaceAlias
+```
+
+Ожидается `TcpTestSucceeded: True` и `InterfaceAlias` = Wi-Fi, а не виртуальный
+адаптер. Если `False` — ноутбук не в сети адаптера либо адрес другой; `probe` в
+этом случае не «попробует ещё раз», а запишет отчёт об отказе.
+
+**`probe` пишет отчёт и при отказе соединения.** Поэтому «Report already exists»
+означает не «файл занят», а «этот шаг уже запускался». Удалять отчёт нельзя —
+повторный шаг берёт **новое имя** (`qa03c-B-2.json`), а старый остаётся как
+свидетельство: по нему видно, чем закончилась предыдущая попытка.
 
 ## 0a. Предполётная проверка (до того, как тянуться к машине)
 
@@ -94,7 +113,11 @@ Write-Host ("qa-evidence: файлов " + (Get-ChildItem $ev | Measure-Object).
   («Output path must be absolute»);
 - файла по этому пути **ещё не должно быть**: существующий отчёт не
   перезаписывается, команда отвечает `exit 2`;
-- повторный шаг = новое имя файла (`...-2.json`), а не тот же путь.
+- повторный шаг = новое имя файла (`...-2.json`), а не тот же путь. Это правило
+  действует и для **неудачных** отчётов: `probe` пишет файл и при отказе
+  соединения (`status: "error"`, `ecu_protocol: null`, `steps: []`), поэтому
+  `Report already exists` означает «шаг уже запускался», а не «файл занят».
+  Старый отчёт не удаляется: он показывает, чем закончилась прошлая попытка.
 
 ## 1. Шаг 0a · идентичность и биты capability (обменов группой нет)
 
@@ -108,6 +131,18 @@ Write-Host ("qa-evidence: файлов " + (Get-ChildItem $ev | Measure-Object).
   --confirm-read --confirm-ssm can --timeout 5 `
   --output (Join-Path $ev 'qa03c-identity.json')
 ```
+
+Перед повторным запуском (или если `qa03c-B.json` уже существует) — прочитать, что
+в нём, не удаляя:
+
+```powershell
+Get-Content (Join-Path $ev 'qa03c-B.json') -Raw | ConvertFrom-Json |
+  Select-Object status, ecu_protocol, host, port
+```
+
+`status: "error"` и `ecu_protocol: null` — это отказ соединения: адрес или порт
+неверны либо ноутбук не в сети адаптера. Тогда следующий запуск пишет
+`qa03c-B-2.json`, и `ssm-id` получает `--probe-report` уже с этим именем.
 
 Ожидается: оба `exit 0`; идентичность 105 байт, `sha256[:16]` совпадает с
 прежними прогонами QA-03B.
