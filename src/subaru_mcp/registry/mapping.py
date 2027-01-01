@@ -49,6 +49,19 @@ def convert_u8(conversion: str, raw: int) -> float:
     raise RomRaiderMappingError("Unsupported conversion")
 
 
+def convert_u16(conversion: str, raw: int) -> float:
+    """Apply an approved sixteen-bit conversion, the value taken big-endian."""
+    if not isinstance(conversion, str):
+        raise RomRaiderMappingError("Invalid conversion ID")
+    if type(raw) is not int or not 0 <= raw <= 0xFFFF:
+        raise RomRaiderMappingError("Expected an unsigned sixteen-bit value")
+    if conversion == "rpm_quarter":
+        return raw / 4
+    if conversion == "maf_gs":
+        return raw / 100
+    raise RomRaiderMappingError("Unsupported conversion")
+
+
 def _map_one(parameter: RomRaiderParameter, unit: str) -> ParameterDefinition:
     address, expected_unit, expression, conversion, priority, hz = _CATALOG[
         parameter.id

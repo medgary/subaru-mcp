@@ -1,4 +1,8 @@
-"""QA-03B speaks only when told to, on two to four addresses, one run at a time."""
+"""QA-03B speaks only when told to, on two to four addresses, one run at a time.
+
+Parameters are named by catalogue identifiers: an address on the command line is
+exactly what the multibyte change removed.
+"""
 
 from pathlib import Path
 
@@ -19,58 +23,69 @@ def _argv(*extra: str) -> list[str]:
     return ["--host", "192.168.0.10", *extra]
 
 
-def _accept(*addresses: str, extra: tuple[str, ...] = ()) -> list[str]:
+def _accept(*parameters: str, extra: tuple[str, ...] = ()) -> list[str]:
     arguments = _argv("--accept-group-read", *extra)
-    for address in addresses:
-        arguments += ["--address", address]
+    for parameter in parameters:
+        arguments += ["--parameter", parameter]
     return arguments
 
 
-def test_two_addresses_are_enough() -> None:
-    config = parse_arguments(_accept("0x000007", "0x000008"))
-    assert config.addresses == (0x07, 0x08)
+def test_two_parameters_are_enough() -> None:
+    config = parse_arguments(_accept("p1", "p2"))
+    assert config.parameters == ("p1", "p2")
     assert config.repeat == 20
     assert config.port == 35000
 
 
-def test_four_addresses_are_the_limit() -> None:
-    config = parse_arguments(_accept("0x000007", "0x000008", "0x000009", "0x00000A"))
-    assert len(config.addresses) == 4
+def test_four_parameters_are_the_limit() -> None:
+    config = parse_arguments(_accept("p1", "p2", "p3", "p4"))
+    assert len(config.parameters) == 4
 
 
-def test_five_addresses_are_refused() -> None:
+def test_five_parameters_are_refused() -> None:
     with pytest.raises(ConfigurationError):
-        parse_arguments(
-            _accept("0x000007", "0x000008", "0x000009", "0x00000A", "0x00000B")
-        )
+        parse_arguments(_accept("p1", "p2", "p3", "p4", "p70"))
 
 
-def test_one_address_is_accepted_and_judged_later() -> None:
+def test_one_parameter_is_accepted_and_judged_later() -> None:
     # A two-byte parameter asks for two addresses, so one parameter on the
     # command line is legitimate; the wire size is decided with the catalog.
-    assert parse_arguments(_accept("0x000007")).addresses == (0x07,)
+    assert parse_arguments(_accept("p8")).parameters == ("p8",)
 
 
 def test_duplicates_are_refused() -> None:
     with pytest.raises(ConfigurationError):
-        parse_arguments(_accept("0x000007", "0x000007"))
+        parse_arguments(_accept("p1", "p1"))
+
+
+def test_an_address_is_not_a_parameter() -> None:
+    # The approved set is named by identity; a raw address never reaches the wire.
+    for bad in ("0x000007", "0E", "0x0E"):
+        with pytest.raises(ConfigurationError):
+            parse_arguments(_accept(bad))
+
+
+def test_the_parameter_format_is_narrow() -> None:
+    for bad in ("P1", "p 1", "p1 ", "", "parameter-1"):
+        with pytest.raises(ConfigurationError):
+            parse_arguments(_accept("p2", bad))
 
 
 def test_acknowledgement_is_mandatory() -> None:
     with pytest.raises(ConfigurationError):
-        parse_arguments(_argv("--address", "0x000007", "--address", "0x000008"))
+        parse_arguments(_argv("--parameter", "p1", "--parameter", "p2"))
 
 
 def test_repeat_is_bounded() -> None:
-    assert parse_arguments(_accept("7", "8", extra=("--repeat", "1"))).repeat == 1
+    assert parse_arguments(_accept("p1", "p2", extra=("--repeat", "1"))).repeat == 1
     for bad in ("0", str(MAX_REPEAT + 1), "много", "-1"):
         with pytest.raises(ConfigurationError):
-            parse_arguments(_accept("7", "8", extra=("--repeat", bad)))
+            parse_arguments(_accept("p1", "p2", extra=("--repeat", bad)))
 
 
 def test_relative_output_is_refused() -> None:
     with pytest.raises(ConfigurationError):
-        parse_arguments(_accept("7", "8", extra=("--output", "report.json")))
+        parse_arguments(_accept("p1", "p2", extra=("--output", "report.json")))
 
 
 def test_the_evidence_directory_inside_the_project_is_allowed(tmp_path: Path) -> None:
@@ -100,6 +115,8 @@ def test_help_is_a_request_not_an_error() -> None:
     with pytest.raises(HelpRequested):
         parse_arguments(["--help"])
     assert "--accept-group-read" in render_help()
+    assert "--parameter p1 --parameter p2" in render_help()
+    assert "--address" not in render_help()
 
 
 @pytest.mark.parametrize("size", sorted(GROUP_PERIODS_MS))

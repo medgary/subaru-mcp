@@ -89,10 +89,13 @@ class ParameterDefinition:
             "percent_u8",
             "temperature_offset_40",
             "signed_percent_u8",
+            "rpm_quarter",
+            "maf_gs",
         ):
             raise ValueError("Invalid SSM conversion")
-        if self.conversion != "identity" and self.byte_length != 1:
-            raise ValueError("Unsigned-byte conversion requires one byte")
+        widths = _SSM_CONVERSION_WIDTHS.get(self.conversion)
+        if widths is not None and self.byte_length not in widths:
+            raise ValueError("Conversion does not match the value width")
         capability = self.capability
         if not isinstance(capability, Capability):
             raise ValueError("SSM capability required")  # noqa: TRY004
@@ -103,6 +106,17 @@ class ParameterDefinition:
             raise ValueError("Invalid capability byte index")
         if type(capability.bit) is not int or not 0 <= capability.bit <= 7:
             raise ValueError("Invalid capability bit")
+
+
+# A conversion only reads the width it was approved for. "identity" is absent on
+# purpose: it passes raw blocks through and takes any width up to the SSM limit.
+_SSM_CONVERSION_WIDTHS: dict[str, tuple[int, ...]] = {
+    "percent_u8": (1,),
+    "temperature_offset_40": (1,),
+    "signed_percent_u8": (1,),
+    "rpm_quarter": (2,),
+    "maf_gs": (2,),
+}
 
 
 def _positive_finite(value: float) -> bool:

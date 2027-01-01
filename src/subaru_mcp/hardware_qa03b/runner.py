@@ -11,7 +11,7 @@ from time import perf_counter
 from typing import Any
 
 from subaru_mcp.elm.driver import ElmCommandRejected, ElmDriver
-from subaru_mcp.hardware_qa02.catalog import TRUSTED_DEFINITIONS
+from subaru_mcp.hardware_qa02.catalog import GROUP_BY_ID
 from subaru_mcp.hardware_qa03a.identity import summarize_identity
 from subaru_mcp.hardware_qa03b.config import GroupConfig
 from subaru_mcp.registry.model import ParameterDefinition, ParameterRegistry
@@ -42,14 +42,18 @@ def period_for(size: int) -> int:
     return GROUP_PERIODS_MS[size]
 
 
-def definitions_for(addresses: Sequence[int]) -> tuple[ParameterDefinition, ...]:
-    """Only catalogued parameters may be read; order follows the request."""
-    by_address = {item.address: item for item in TRUSTED_DEFINITIONS}
+def definitions_for(parameter_ids: Sequence[str]) -> tuple[ParameterDefinition, ...]:
+    """Only catalogued parameters may be read; order follows the request.
+
+    The command line carries identities, never addresses: a caller cannot reach a
+    byte that the catalogue has not approved, and cannot widen a parameter by
+    asking for a neighbouring address.
+    """
     selected: list[ParameterDefinition] = []
-    for address in addresses:
-        item = by_address.get(address)
+    for parameter_id in parameter_ids:
+        item = GROUP_BY_ID.get(parameter_id)
         if item is None:
-            raise ProbeError("Address is outside the trusted catalog")
+            raise ProbeError("Parameter is outside the trusted catalog")
         selected.append(item)
     return tuple(selected)
 
@@ -211,9 +215,9 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
         return _fail(report, started, "identity_unavailable")
     report["identity"] = summary
     try:
-        definitions = definitions_for(config.addresses)
+        definitions = definitions_for(config.parameters)
     except (ProbeError, ValueError):
-        return _fail(report, started, "address_outside_catalog")
+        return _fail(report, started, "parameter_outside_catalog")
     try:
         wire_addresses = expand_addresses(definitions)
     except GroupValueError:
@@ -236,7 +240,11 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
     try:
         policy = build_group_policy(identity, definitions, wire_addresses)
     except (ProbeError, ValueError):
-        return _fail(report, started, "address_outside_catalog")
+        return _fail(report, started, "parameter_outside_catalog")
+    # A parameter whose capability bit the ECU did not set is refused here, by
+    # name, and nothing is sent: the grant rule is "no bit, no read".
+    if not policy.permits(identity, wire_addresses):
+        return _fail(report, started, "parameter_not_supported")
 
     period_ms = period_for(len(wire_addresses))
     report["period_ms"] = period_ms

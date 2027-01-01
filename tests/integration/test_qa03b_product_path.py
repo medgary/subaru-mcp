@@ -1,4 +1,9 @@
-"""QA-03B runs the product path itself, twice: on two addresses and on four."""
+"""QA-03B runs the product path itself: two addresses, four, and two-byte values.
+
+The command line names parameters from the trusted catalog. One-byte entries take
+one address, a two-byte entry takes two, high byte first — the exchange itself is
+still one byte per address.
+"""
 
 import pytest
 
@@ -12,9 +17,18 @@ from subaru_mcp.transport.tcp import TcpTransport
 # Byte 8 of the capability block has to carry bits 7..4, as the catalog asks.
 CAPABILITIES = b"\xf0"
 MEMORY = {0x07: 0x00, 0x08: 0x30, 0x09: 0x80, 0x0A: 0x7E}
+# The wide entries ask for two more capability bits: 8:0 for engine speed and
+# 9:4 for mass airflow, exactly as the catalogue records them.
+WIDE_CAPABILITIES = b"\xf1\x10"
+WIDE_MEMORY = {
+    0x0E: 0x2E,
+    0x0F: 0xE0,  # 0x2EE0 = 12000 counts, that is 3000 rpm after x/4
+    0x13: 0x01,
+    0x14: 0x3E,  # 0x013E = 318, that is 3.18 g/s after x/100
+}
 
 
-def _config(port: int, *addresses: str, repeat: str = "2") -> object:
+def _config(port: int, *parameters: str, repeat: str = "2") -> object:
     arguments = [
         "--host",
         "127.0.0.1",
@@ -24,19 +38,27 @@ def _config(port: int, *addresses: str, repeat: str = "2") -> object:
         repeat,
         "--accept-group-read",
     ]
-    for address in addresses:
-        arguments += ["--address", address]
+    for parameter in parameters:
+        arguments += ["--parameter", parameter]
     return parse_arguments(arguments)
 
 
-async def _run(*addresses: str, repeat: str = "2"):
+async def _run(
+    *parameters: str,
+    repeat: str = "2",
+    capabilities: bytes = CAPABILITIES,
+    memory: dict[int, int] | None = None,
+):
     ecu = VirtualEcu(
-        ssm_id=b"123", rom_id=b"ABCDE", capabilities=CAPABILITIES, memory=MEMORY
+        ssm_id=b"123",
+        rom_id=b"ABCDE",
+        capabilities=capabilities,
+        memory=MEMORY if memory is None else memory,
     )
     server = SimulatorServer(VirtualElm(ecu))
     await server.start()
     try:
-        config = _config(server.port, *addresses, repeat=repeat)
+        config = _config(server.port, *parameters, repeat=repeat)
         return await run(
             config,
             lambda: TcpTransport("127.0.0.1", server.port, timeout=5.0),
@@ -47,7 +69,7 @@ async def _run(*addresses: str, repeat: str = "2"):
 
 @pytest.mark.asyncio
 async def test_two_addresses_through_the_product_path() -> None:
-    report = await _run("0x000007", "0x000008")
+    report = await _run("p1", "p2")
     assert report["status"] == "ok", report
     assert status_ok(report) is True
     assert report["summary"]["ok"] == 2
@@ -84,9 +106,7 @@ async def _run_with_fault(fault: str, *addresses: str):
 
 @pytest.mark.asyncio
 async def test_a_lost_answer_names_the_window_that_expired() -> None:
-    report = await _run_with_fault(
-        "no_data_last", "0x000007", "0x000008", "0x000009", "0x00000A"
-    )
+    report = await _run_with_fault("no_data_last", "p1", "p2", "p3", "p4")
     assert report["status"] == "error"
     assert report["notes"] == ["stopped_after_failure"]
     sample = report["samples"][0]
@@ -97,7 +117,7 @@ async def test_a_lost_answer_names_the_window_that_expired() -> None:
 
 @pytest.mark.asyncio
 async def test_four_addresses_through_the_product_path() -> None:
-    report = await _run("0x000007", "0x000008", "0x000009", "0x00000A", repeat="1")
+    report = await _run("p1", "p2", "p3", "p4", repeat="1")
     assert report["status"] == "ok", report
     assert report["period_ms"] == 450
     assert report["samples"][0]["values"] == ["0x00", "0x30", "0x80", "0x7E"]
@@ -106,7 +126,7 @@ async def test_four_addresses_through_the_product_path() -> None:
 
 @pytest.mark.asyncio
 async def test_values_are_assembled_from_the_catalog_width() -> None:
-    report = await _run("0x000007", "0x000008", repeat="1")
+    report = await _run("p1", "p2", repeat="1")
     assembled = report["samples"][0]["assembled"]
     assert [item["id"] for item in assembled] == ["p1", "p2"]
     assert [item["value"] for item in assembled] == [0x00, 0x30]
@@ -115,8 +135,8 @@ async def test_values_are_assembled_from_the_catalog_width() -> None:
 
 
 @pytest.mark.asyncio
-async def test_one_byte_address_alone_is_not_a_group() -> None:
-    report = await _run("0x000007")
+async def test_one_byte_parameter_alone_is_not_a_group() -> None:
+    report = await _run("p1")
     assert report["status"] == "error"
     assert report["error_code"] == "group_size_invalid"
     assert report["samples"] is None
@@ -140,7 +160,7 @@ async def test_a_failed_restore_stops_the_run() -> None:
     server = SimulatorServer(adapter)
     await server.start()
     try:
-        config = _config(server.port, "0x000007", "0x000008", repeat="3")
+        config = _config(server.port, "p1", "p2", repeat="3")
         report = await run(
             config, lambda: TcpTransport("127.0.0.1", server.port, timeout=5.0)
         )
@@ -153,16 +173,17 @@ async def test_a_failed_restore_stops_the_run() -> None:
 
 
 @pytest.mark.asyncio
-async def test_an_address_outside_the_catalog_stops_the_run() -> None:
-    report = await _run("0x000007", "0x00000B")
+async def test_a_parameter_outside_the_catalog_stops_the_run() -> None:
+    """p14 is a verified candidate but not an approved one: the run refuses it."""
+    report = await _run("p1", "p14")
     assert report["status"] == "error"
-    assert report["error_code"] == "address_outside_catalog"
+    assert report["error_code"] == "parameter_outside_catalog"
     assert report["samples"] is None
 
 
 @pytest.mark.asyncio
 async def test_no_report_carries_a_vin_or_a_raw_identity() -> None:
-    report = await _run("0x000007", "0x000008", repeat="1")
+    report = await _run("p1", "p2", repeat="1")
     text = repr(report)
     assert "123" not in str(report["identity"])
     assert set(report["identity"]) == {
@@ -175,3 +196,43 @@ async def test_no_report_carries_a_vin_or_a_raw_identity() -> None:
         "sha256_16",
     }
     assert "VIN" not in text.upper()
+
+
+@pytest.mark.asyncio
+async def test_two_byte_parameters_are_read_as_pairs() -> None:
+    """p8 and p12 occupy four addresses, so the group follows the four-address period."""
+    report = await _run(
+        "p8",
+        "p12",
+        repeat="1",
+        capabilities=WIDE_CAPABILITIES,
+        memory=WIDE_MEMORY,
+    )
+    assert report["status"] == "ok", report
+    assert report["addresses"] == ["0x00000E", "0x00000F", "0x000013", "0x000014"]
+    assert report["period_ms"] == 450
+    assert [item["byte_length"] for item in report["parameters"]] == [2, 2]
+    sample = report["samples"][0]
+    assert sample["values"] == ["0x2E", "0xE0", "0x01", "0x3E"]
+    assembled = sample["assembled"]
+    assert [item["id"] for item in assembled] == ["p8", "p12"]
+    # The value is the big-endian pair, high byte first: 0x2EE0 and 0x013E.
+    assert [item["value"] for item in assembled] == [0x2EE0, 0x013E]
+    assert [item["byte_length"] for item in assembled] == [2, 2]
+
+
+@pytest.mark.asyncio
+async def test_a_wide_parameter_is_granted_only_with_its_own_bit() -> None:
+    """Engine speed needs 8:0; the byte-8 bits for the byte parameters are not it."""
+    report = await _run(
+        "p8",
+        "p12",
+        repeat="1",
+        capabilities=b"\xf0\x10",
+        memory=WIDE_MEMORY,
+    )
+    assert report["status"] == "error"
+    assert report["error_code"] == "parameter_not_supported"
+    assert report["samples"] is None
+    # The report still names what was going to be asked for, and nothing was sent.
+    assert report["addresses"] == ["0x00000E", "0x00000F", "0x000013", "0x000014"]

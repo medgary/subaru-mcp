@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from subaru_mcp.registry.mapping import convert_u8
+from subaru_mcp.registry.mapping import convert_u8, convert_u16
 from subaru_mcp.registry.model import (
     Capability,
     ParameterDefinition,
@@ -38,6 +38,7 @@ class _Approved:
     priority: Priority
     target_hz: float
     original_id: str
+    byte_length: int = 1
 
 
 _APPROVED = (
@@ -132,6 +133,45 @@ _APPROVED = (
 )
 
 
+# Two-byte definitions approved for the group path (D-19). They stay apart from the
+# eight QA-02 entries: that set is closed by its own acceptance, and the catalog
+# feature reads it as "exactly these eight".
+_WIDE_APPROVED = (
+    # RomRaider logger_METRIC_EN_v370: P8 "Engine Speed", address length="2",
+    # expr x/4, capability 8:0, and P12 "Mass Airflow", address length="2",
+    # expr x/100, capability 9:4. Cross-checked against pySSM2 src/logger.py and
+    # the SSM dashboard EcuParams.kt, which use the same pairs and byte order —
+    # see docs/research/ssm2-multibyte-cross-check.md.
+    _Approved(
+        "p8",
+        "Engine Speed",
+        0x00000E,
+        Capability(8, 0),
+        "rpm",
+        "rpm_quarter",
+        Priority.HIGH,
+        # The group carries four addresses at 450 ms, so two values a second is
+        # the most this path can deliver. These are scheduling hints derived from
+        # our own period decision (D-21), not figures taken from the car.
+        2.0,
+        "P8",
+        byte_length=2,
+    ),
+    _Approved(
+        "p12",
+        "Mass Airflow",
+        0x000013,
+        Capability(9, 4),
+        "g/s",
+        "maf_gs",
+        Priority.NORMAL,
+        2.0,
+        "P12",
+        byte_length=2,
+    ),
+)
+
+
 def _definition(item: _Approved) -> ParameterDefinition:
     return ParameterDefinition(
         id=item.identifier,
@@ -139,7 +179,7 @@ def _definition(item: _Approved) -> ParameterDefinition:
         description=item.name,
         protocol=Protocol.SSM,
         address=item.address,
-        byte_length=1,
+        byte_length=item.byte_length,
         unit=item.unit,
         conversion=item.conversion,
         capability=item.capability,
@@ -155,25 +195,51 @@ TRUSTED_DEFINITIONS: tuple[ParameterDefinition, ...] = tuple(
 TRUSTED_BY_ID: Mapping[str, ParameterDefinition] = MappingProxyType(
     {item.id: item for item in TRUSTED_DEFINITIONS}
 )
+TRUSTED_WIDE_DEFINITIONS: tuple[ParameterDefinition, ...] = tuple(
+    _definition(item) for item in _WIDE_APPROVED
+)
+# The group path may read the eight single-byte entries and the two wide ones.
+GROUP_DEFINITIONS: tuple[ParameterDefinition, ...] = (
+    TRUSTED_DEFINITIONS + TRUSTED_WIDE_DEFINITIONS
+)
+GROUP_BY_ID: Mapping[str, ParameterDefinition] = MappingProxyType(
+    {item.id: item for item in GROUP_DEFINITIONS}
+)
+
+
+def _spans(items: Sequence[ParameterDefinition]) -> dict[int, str]:
+    """Every address belongs to at most one entry: a wide value owns its bytes."""
+    used: dict[int, str] = {}
+    for item in items:
+        for address in range(item.address, item.address + item.byte_length):
+            if address in used:
+                raise CatalogError(
+                    f"Overlapping catalog entries: {item.id} and {used[address]}"
+                )
+            used[address] = item.id
+    return used
 
 
 def validate_definition_set(
     definitions: Iterable[ParameterDefinition],
 ) -> tuple[ParameterDefinition, ...]:
-    """Reject unknown, substituted, duplicate-ID or duplicate-address entries."""
+    """Reject unknown, substituted, duplicate or overlapping entries.
+
+    A wider parameter owns every address it spans, so two entries may not share a
+    byte even when their first addresses differ.
+    """
     items = tuple(definitions)
     seen_ids: set[str] = set()
-    seen_addresses: set[int] = set()
     for item in items:
         if not isinstance(item, ParameterDefinition):
             raise CatalogError("Invalid definition")
-        trusted = TRUSTED_BY_ID.get(item.id)
+        trusted = GROUP_BY_ID.get(item.id)
         if trusted is None or item != trusted:
             raise CatalogError("Unknown or substituted definition")
-        if item.id in seen_ids or item.address in seen_addresses:
+        if item.id in seen_ids:
             raise CatalogError("Duplicate catalog entry")
         seen_ids.add(item.id)
-        seen_addresses.add(item.address)
+    _spans(items)
     return items
 
 
@@ -195,4 +261,8 @@ def registry_for_ids(ids: Sequence[str]) -> ParameterRegistry:
 def convert_value(definition: ParameterDefinition, raw: int) -> float:
     """Use the shared conversion catalog, never an XML or CLI supplied formula."""
     validate_definition_set((definition,))
-    return convert_u8(definition.conversion, raw)
+    if definition.byte_length == 1:
+        return convert_u8(definition.conversion, raw)
+    if definition.byte_length == 2:
+        return convert_u16(definition.conversion, raw)
+    raise CatalogError("Unsupported value width")
