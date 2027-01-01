@@ -199,6 +199,23 @@ async def test_no_report_carries_a_vin_or_a_raw_identity() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_binding_failure_is_not_reported_as_a_catalogue_miss(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The catalogue accepted the entries; a policy that cannot bind says so."""
+    from subaru_mcp.hardware_qa03b import runner as runner_module
+
+    def refuse(*_: object) -> object:
+        raise ValueError("cannot bind")
+
+    monkeypatch.setattr(runner_module, "build_group_policy", refuse)
+    report = await _run("p1", "p2", repeat="1")
+    assert report["status"] == "error"
+    assert report["error_code"] == "policy_unavailable"
+    assert report["samples"] is None
+
+
+@pytest.mark.asyncio
 async def test_two_byte_parameters_are_read_as_pairs() -> None:
     """p8 and p12 occupy four addresses, so the group follows the four-address period."""
     report = await _run(

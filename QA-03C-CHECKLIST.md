@@ -38,12 +38,26 @@
 Читается только идентичность и capability-биты: показываем, какие из утверждённых
 двухбайтовых параметров блок поддерживает сам.
 
+Сначала штатный probe (он и определяет протокол), затем `ssm-id` — без B.json
+команда `ssm-id` не запускается (проверено: `exit 2`, `Invalid local
+configuration`). Пути — **абсолютные**, файлы заранее не создавать.
+
 ```powershell
 $p = (Resolve-Path '.\.venv\Scripts\python.exe').Path
+$ev = Join-Path (Get-Location) 'qa-evidence'
+
+& $p -m subaru_mcp.probe --host <IP> --port <PORT> --timeout 5 `
+  --detect-protocol --protocol-timeout 30 `
+  --output (Join-Path $ev 'qa03c-B.json')
+
 & $p -m subaru_mcp.hardware ssm-id --host <IP> --port <PORT> `
-  --confirm-read --confirm-ssm <ветка> --timeout 5 `
-  --output .\qa-evidence\qa03c-identity.json
+  --probe-report (Join-Path $ev 'qa03c-B.json') `
+  --confirm-read --confirm-ssm can --timeout 5 `
+  --output (Join-Path $ev 'qa03c-identity.json')
 ```
+
+Биты читаются из `ssm.capabilities` (hex): байт `8` — это первые две hex-цифры,
+`8:0` — младший бит (`0x01`); байт `9` — третьи-четвёртые, `9:4` — `0x10`.
 
 Ожидается: для `P8` — `8:0` и для `P12` — `9:4` со статусом `SUPPORTED`. Если бит не
 выставлен, это ответ, а не сбой: параметр заменяется другим из
@@ -70,8 +84,11 @@ $p = (Resolve-Path '.\.venv\Scripts\python.exe').Path
 & $p -m subaru_mcp.hardware_qa03b --host <IP> --port <PORT> `
   --parameter p8 `
   --repeat 10 --accept-group-read --timings `
-  --output .\qa-evidence\qa03c-wide-1.json
+  --output (Join-Path $ev 'qa03c-wide-1.json')
 ```
+
+Путь к отчёту — абсолютный (`$ev` из §2a), и файла ещё не должно существовать:
+существующий отчёт команда отвергает с `exit 2`.
 
 `p8` — это `0x00000E..0x00000F`, то есть два проводных адреса. Командная строка
 называет только идентификатор из каталога: адрес в неё не передаётся и вывести
@@ -91,7 +108,7 @@ $p = (Resolve-Path '.\.venv\Scripts\python.exe').Path
 & $p -m subaru_mcp.hardware_qa03b --host <IP> --port <PORT> `
   --parameter p8 --parameter p12 `
   --repeat 10 --accept-group-read --timings `
-  --output .\qa-evidence\qa03c-wide-2.json
+  --output (Join-Path $ev 'qa03c-wide-2.json')
 ```
 
 `p12` — это `0x000013..0x000014` (g/s, `x/100`), `p8` — `0x00000E..0x00000F`
@@ -134,6 +151,8 @@ $p = (Resolve-Path '.\.venv\Scripts\python.exe').Path
 - `parameter_outside_catalog` — идентификатор не из утверждённого набора;
 - `parameter_not_supported` — бит capability у параметра не выставлен: отчёт
   называет адреса, но в эфир ничего не уходит (отказ по умолчанию, §2);
+- `policy_unavailable` — политика не связалась с идентичностью; это не отказ
+  каталога, и толковать его как «параметр не разрешён» нельзя;
 - значение выходит за правдоподобный диапазон или не меняется там, где обязано
   меняться (двигатель меняет режим — значение стоит);
 - порядок байт неоднозначен: два объяснения одинаково правдоподобны;

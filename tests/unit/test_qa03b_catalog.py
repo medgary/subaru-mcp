@@ -13,7 +13,7 @@ from subaru_mcp.hardware_qa02.catalog import (
     convert_value,
     validate_definition_set,
 )
-from subaru_mcp.hardware_qa03b.runner import definitions_for, period_for
+from subaru_mcp.hardware_qa03b.runner import ProbeError, definitions_for, period_for
 from subaru_mcp.registry.mapping import RomRaiderMappingError, convert_u16
 from subaru_mcp.registry.model import (
     Capability,
@@ -66,8 +66,6 @@ def test_the_pair_sets_the_period() -> None:
 
 @pytest.mark.parametrize("parameter_id", ["p14", "P8", "0x00000E", ""])
 def test_a_parameter_outside_the_approved_set_is_refused(parameter_id: str) -> None:
-    from subaru_mcp.hardware_qa03b.runner import ProbeError
-
     with pytest.raises(ProbeError):
         definitions_for([parameter_id])
 

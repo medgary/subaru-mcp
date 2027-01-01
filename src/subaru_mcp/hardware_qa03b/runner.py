@@ -240,7 +240,9 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
     try:
         policy = build_group_policy(identity, definitions, wire_addresses)
     except (ProbeError, ValueError):
-        return _fail(report, started, "parameter_outside_catalog")
+        # The catalogue accepted these entries already, so this is a binding
+        # failure, not a membership one: name it separately.
+        return _fail(report, started, "policy_unavailable")
     # A parameter whose capability bit the ECU did not set is refused here, by
     # name, and nothing is sent: the grant rule is "no bit, no read".
     if not policy.permits(identity, wire_addresses):
@@ -261,6 +263,9 @@ async def run(config: GroupConfig, factory: TransportFactory) -> dict[str, Any]:
             try:
                 result = await transport.read_group(wire_addresses)
             except ElmCommandRejected:
+                # The grant was checked before the driver was opened, so what
+                # remains is the adapter or the block rejecting the exchange. The
+                # note keeps the QA-03B name so old reports stay comparable.
                 report["notes"].append("group_not_permitted")
                 report["status"] = STATUS_ERROR
                 report["error_code"] = "group_not_permitted"
