@@ -14,7 +14,6 @@ instead of disappearing.
 
 import hashlib
 import re
-from dataclasses import dataclass
 
 from subaru_mcp.catalog.generated_model import (
     ExcludedParameter,
@@ -51,16 +50,6 @@ class CatalogSourceError(ValueError):
     """Not the pinned file, or a definition the generator cannot turn into an entry."""
 
 
-@dataclass(frozen=True)
-class _Accepted:
-    value: GeneratedParameter
-
-
-@dataclass(frozen=True)
-class _Rejected:
-    value: ExcludedParameter
-
-
 def build_catalog(
     xml: bytes,
     *,
@@ -82,17 +71,17 @@ def build_catalog(
     taken: set[str] = set()
     for parameter in document.parameters:
         outcome = _classify(parameter, taken)
-        if isinstance(outcome, _Accepted):
-            taken.add(outcome.value.id)
-            parameters.append(outcome.value)
+        if isinstance(outcome, GeneratedParameter):
+            taken.add(outcome.id)
+            parameters.append(outcome)
         else:
-            excluded.append(outcome.value)
+            excluded.append(outcome)
     for switch in document.switches:
-        outcome = _classify_switch(switch)
-        if isinstance(outcome, _Accepted):
-            switches.append(outcome.value)
+        switch_outcome = _classify_switch(switch)
+        if isinstance(switch_outcome, GeneratedSwitch):
+            switches.append(switch_outcome)
         else:
-            excluded.append(outcome.value)
+            excluded.append(switch_outcome)
     for computed in document.computed:
         excluded.append(
             ExcludedParameter(
@@ -124,12 +113,14 @@ def _verify_source(xml: bytes, expected_sha256: str, expected_size: int) -> None
         raise CatalogSourceError(f"Source sha256 is {digest}, not the pinned one")
 
 
-def _classify(parameter: RomRaiderParameter, taken: set[str]) -> _Accepted | _Rejected:
+def _classify(
+    parameter: RomRaiderParameter, taken: set[str]
+) -> GeneratedParameter | ExcludedParameter:
     reference = parameter.id
     name = parameter.name
 
-    def reject(reason: ExclusionReason, detail: str = "") -> _Rejected:
-        return _Rejected(ExcludedParameter(reference, name, reason, detail))
+    def reject(reason: ExclusionReason, detail: str = "") -> ExcludedParameter:
+        return ExcludedParameter(reference, name, reason, detail)
 
     target = _target(parameter)
     if target is None:
@@ -168,19 +159,17 @@ def _classify(parameter: RomRaiderParameter, taken: set[str]) -> _Accepted | _Re
         return reject(ExclusionReason.DUPLICATE_IDENTIFIER, identifier)
     if identifier in taken:
         return reject(ExclusionReason.DUPLICATE_IDENTIFIER, identifier)
-    return _Accepted(
-        GeneratedParameter(
-            identifier,
-            parameter.id,
-            name,
-            parameter.description,
-            addresses[0].address,
-            width,
-            parameter.capability,
-            target,
-            conversions[0],
-            tuple(conversions[1:]),
-        )
+    return GeneratedParameter(
+        identifier,
+        parameter.id,
+        name,
+        parameter.description,
+        addresses[0].address,
+        width,
+        parameter.capability,
+        target,
+        conversions[0],
+        tuple(conversions[1:]),
     )
 
 
@@ -205,36 +194,30 @@ def _target(parameter: RomRaiderParameter) -> int | None:
     return int(raw)
 
 
-def _classify_switch(switch: RomRaiderSwitch) -> _Accepted | _Rejected:
+def _classify_switch(switch: RomRaiderSwitch) -> GeneratedSwitch | ExcludedParameter:
     raw = switch.target
     target = 1 if raw is None else (int(raw) if raw in {"1", "2", "3"} else None)
     if target is None:
-        return _Rejected(
-            ExcludedParameter(
-                switch.id, switch.name, ExclusionReason.UNKNOWN_TARGET, raw or ""
-            )
+        return ExcludedParameter(
+            switch.id, switch.name, ExclusionReason.UNKNOWN_TARGET, raw or ""
         )
     if target not in ENGINE_TARGETS:
-        return _Rejected(
-            ExcludedParameter(
-                switch.id,
-                switch.name,
-                ExclusionReason.TCU_MODULE,
-                f"switch, target={target}",
-            )
-        )
-    identifier = switch.id.lower()
-    return _Accepted(
-        GeneratedSwitch(
-            identifier,
+        return ExcludedParameter(
             switch.id,
             switch.name,
-            switch.description,
-            switch.address,
-            switch.bit,
-            switch.capability_byte_index,
-            target,
+            ExclusionReason.TCU_MODULE,
+            f"switch, target={target}",
         )
+    identifier = switch.id.lower()
+    return GeneratedSwitch(
+        identifier,
+        switch.id,
+        switch.name,
+        switch.description,
+        switch.address,
+        switch.bit,
+        switch.capability_byte_index,
+        target,
     )
 
 
