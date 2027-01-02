@@ -8,6 +8,12 @@ from enum import StrEnum
 from types import MappingProxyType
 
 from subaru_mcp.obd.pids import PID_LENGTHS
+from subaru_mcp.registry.affine import Affine
+from subaru_mcp.registry.conversion import (
+    CONVERSION_WIDTHS,
+    UnknownConversionError,
+    affine_of,
+)
 
 
 class Protocol(StrEnum):
@@ -85,6 +91,13 @@ class ParameterDefinition:
         else:
             self._validate_ssm()
 
+    @property
+    def affine(self) -> Affine | None:
+        """The approved ``a*x + b`` of an SSM entry; OBD has no such pair."""
+        if self.protocol is not Protocol.SSM:
+            return None
+        return affine_of(self.conversion)
+
     def _validate_obd(self) -> None:
         if self.address == 0 or self.address not in PID_LENGTHS:
             raise ValueError("Unsupported scalar PID")
@@ -102,16 +115,11 @@ class ParameterDefinition:
             raise ValueError("Invalid SSM address or length")
         if self.address + self.byte_length - 1 > 0xFFFFFF:
             raise ValueError("SSM address range overflow")
-        if not isinstance(self.conversion, str) or self.conversion not in (
-            "identity",
-            "percent_u8",
-            "temperature_offset_40",
-            "signed_percent_u8",
-            "rpm_quarter",
-            "maf_gs",
-        ):
-            raise ValueError("Invalid SSM conversion")
-        widths = _SSM_CONVERSION_WIDTHS.get(self.conversion)
+        try:
+            affine_of(self.conversion)
+        except (UnknownConversionError, TypeError):
+            raise ValueError("Invalid SSM conversion") from None
+        widths = CONVERSION_WIDTHS.get(self.conversion)
         if widths is not None and self.byte_length not in widths:
             raise ValueError("Conversion does not match the value width")
         capability = self.capability
@@ -124,17 +132,6 @@ class ParameterDefinition:
             raise ValueError("Invalid capability byte index")
         if type(capability.bit) is not int or not 0 <= capability.bit <= 7:
             raise ValueError("Invalid capability bit")
-
-
-# A conversion only reads the width it was approved for. "identity" is absent on
-# purpose: it passes raw blocks through and takes any width up to the SSM limit.
-_SSM_CONVERSION_WIDTHS: dict[str, tuple[int, ...]] = {
-    "percent_u8": (1,),
-    "temperature_offset_40": (1,),
-    "signed_percent_u8": (1,),
-    "rpm_quarter": (2,),
-    "maf_gs": (2,),
-}
 
 
 def _positive_finite(value: float) -> bool:
