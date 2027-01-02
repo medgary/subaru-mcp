@@ -253,15 +253,26 @@ def parse_romraider_document(xml: bytes, *, source: str) -> RomRaiderDocument:
 
 
 def _computed(node: Element, pid: str, source: str, digest: str) -> RomRaiderComputed:
+    """Read a computed parameter without failing the readable ones.
+
+    `parse_romraider` used to skip these silently, and its callers never looked
+    inside. Naming them for the catalogue must not turn a readable file into an
+    error, so a reference is accepted in both shapes the files use - an
+    attribute `parameter="P8"` or the text `<ref>P8</ref>` - and a missing name
+    or reference is simply carried as empty.
+    """
     depends = node.find("depends")
-    refs: tuple[str, ...] = ()
+    refs: list[str] = []
     if depends is not None:
-        refs = tuple(_required(ref, "parameter") for ref in depends.findall("ref"))
+        for ref in depends.findall("ref"):
+            value = (ref.get("parameter") or ref.text or "").strip()
+            if value:
+                refs.append(value)
     return RomRaiderComputed(
         pid,
-        _required(node, "name"),
+        node.get("name", ""),
         node.get("desc", ""),
-        refs,
+        tuple(refs),
         node.get("target"),
         source,
         digest,
@@ -271,12 +282,12 @@ def _computed(node: Element, pid: str, source: str, digest: str) -> RomRaiderCom
 def _switches(
     protocol: Element, source: str, digest: str
 ) -> tuple[RomRaiderSwitch, ...]:
-    containers = protocol.findall("switches")
-    if len(containers) > 1:
-        raise RomRaiderParseError("Expected one switches section")
     result: list[RomRaiderSwitch] = []
     seen: set[str] = set()
-    for node in containers[0].findall("switch") if containers else ():
+    nodes: list[Element] = []
+    for container in protocol.findall("switches"):
+        nodes.extend(container.findall("switch"))
+    for node in nodes:
         sid = _required(node, "id")
         if sid in seen:
             raise RomRaiderParseError("Duplicate switch ID")

@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -222,8 +223,25 @@ def test_extended_parameters_are_counted_and_not_generated() -> None:
     assert "E1" not in {item.source_id for item in catalog.parameters}
 
 
-def test_the_definition_file_itself_is_not_in_the_repository() -> None:
-    assert not list(ROOT.glob("**/*.xml.gz"))
+def test_the_definition_file_itself_is_not_tracked_by_git() -> None:
+    """A local copy under `references/` is fine; a committed one is not.
+
+    `references/` is ignored on purpose - that is where the source lives when
+    somebody regenerates the catalogue - so the check is about Git, not about
+    the disk.
+    """
+    git = shutil.which("git")
+    if git is None:
+        pytest.skip("git is not available")
+    listed = subprocess.run(
+        [git, "ls-files", "-z"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    tracked = [name for name in listed.split("\0") if name.endswith(".xml.gz")]
+    assert not tracked
 
 
 def test_a_different_file_is_refused() -> None:
